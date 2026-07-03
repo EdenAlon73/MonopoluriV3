@@ -9,6 +9,8 @@ import { RecurringFormInput, RecurringTransactionModal } from '@/components/moda
 import { getCurrentMonthEndIsoDate, toLocalIsoDate } from '@/lib/datePolicy';
 import { ownerLabel } from '@/lib/owners';
 import { formatSignedEuro } from '@/lib/format';
+import { useConfirm } from '@/components/ui/ConfirmDialog';
+import { useToast } from '@/contexts/ToastContext';
 
 export default function RecurringPage() {
     const {
@@ -23,10 +25,26 @@ export default function RecurringPage() {
         syncAllRecurring,
     } = useRecurringTransactions();
 
+    const confirm = useConfirm();
+    const { showToast } = useToast();
     const [showModal, setShowModal] = useState(false);
     const [editingRecurring, setEditingRecurring] = useState<RecurringTransaction | null>(null);
     const [saving, setSaving] = useState(false);
+    const [pendingId, setPendingId] = useState<string | null>(null);
     const [resumeDates, setResumeDates] = useState<Record<string, string>>({});
+
+    const runRowAction = async (id: string, action: () => Promise<void>, errorMessage: string) => {
+        if (pendingId) return;
+        setPendingId(id);
+        try {
+            await action();
+        } catch (error) {
+            console.error(error);
+            showToast({ variant: 'error', message: errorMessage });
+        } finally {
+            setPendingId(null);
+        }
+    };
     const today = useMemo(() => toLocalIsoDate(), []);
     const currentMonthEnd = useMemo(() => getCurrentMonthEndIsoDate(), []);
 
@@ -156,19 +174,25 @@ export default function RecurringPage() {
                                                 </button>
                                                 {item.status === 'active' ? (
                                                     <button
-                                                        className="text-xs px-2 py-1 rounded-md border border-amber-200 text-amber-700 hover:bg-amber-50"
+                                                        className="text-xs px-2 py-1 rounded-md border border-amber-200 text-amber-700 hover:bg-amber-50 disabled:opacity-50"
+                                                        disabled={pendingId !== null}
                                                         onClick={async () => {
-                                                            const confirmed = window.confirm('Pause this recurring entry and remove future generated transactions?');
+                                                            const confirmed = await confirm({
+                                                                title: 'Pause recurring series',
+                                                                message: `Pause "${item.name}" and remove its future generated transactions?`,
+                                                                confirmLabel: 'Pause',
+                                                            });
                                                             if (!confirmed) return;
-                                                            await pauseRecurring(item.id);
+                                                            await runRowAction(item.id, () => pauseRecurring(item.id), 'Failed to pause the recurring series.');
                                                         }}
                                                     >
-                                                        Pause
+                                                        {pendingId === item.id ? 'Pausing…' : 'Pause'}
                                                     </button>
                                                 ) : (
                                                     <>
                                                         <input
                                                             type="date"
+                                                            aria-label={`Resume date for ${item.name}`}
                                                             className="h-7 px-2 text-xs border border-gray-300 rounded-md"
                                                             value={resumeDates[item.id] ?? today}
                                                             max={currentMonthEnd}
@@ -178,25 +202,32 @@ export default function RecurringPage() {
                                                             }}
                                                         />
                                                         <button
-                                                            className="text-xs px-2 py-1 rounded-md border border-green-200 text-green-700 hover:bg-green-50"
-                                                            onClick={async () => {
+                                                            className="text-xs px-2 py-1 rounded-md border border-green-200 text-green-700 hover:bg-green-50 disabled:opacity-50"
+                                                            disabled={pendingId !== null}
+                                                            onClick={() => {
                                                                 const resumeDate = resumeDates[item.id] ?? today;
-                                                                await resumeRecurring(item.id, resumeDate);
+                                                                void runRowAction(item.id, () => resumeRecurring(item.id, resumeDate), 'Failed to resume the recurring series.');
                                                             }}
                                                         >
-                                                            Continue
+                                                            {pendingId === item.id ? 'Resuming…' : 'Continue'}
                                                         </button>
                                                     </>
                                                 )}
                                                 <button
-                                                    className="text-xs px-2 py-1 rounded-md border border-red-200 text-red-600 hover:bg-red-50"
+                                                    className="text-xs px-2 py-1 rounded-md border border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-50"
+                                                    disabled={pendingId !== null}
                                                     onClick={async () => {
-                                                        const confirmed = window.confirm('Delete this recurring series and all its generated transactions?');
+                                                        const confirmed = await confirm({
+                                                            title: 'Delete recurring series',
+                                                            message: `Delete "${item.name}" and all its generated transactions? This cannot be undone.`,
+                                                            confirmLabel: 'Delete series',
+                                                            destructive: true,
+                                                        });
                                                         if (!confirmed) return;
-                                                        await deleteRecurring(item.id);
+                                                        await runRowAction(item.id, () => deleteRecurring(item.id), 'Failed to delete the recurring series.');
                                                     }}
                                                 >
-                                                    Delete Series
+                                                    {pendingId === item.id ? 'Deleting…' : 'Delete Series'}
                                                 </button>
                                             </div>
                                         </td>

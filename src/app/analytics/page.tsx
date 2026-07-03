@@ -48,12 +48,10 @@ function formatMonth(date: Date) {
     return date.toLocaleDateString(APP_LOCALE, { month: 'short', year: 'numeric' });
 }
 
-function normalizeExpenseCategory(tx: Transaction) {
-    const rawCategory = tx.categoryName || tx.categoryId || 'Uncategorized';
-    if (tx.categoryId === 'food' || rawCategory.toLowerCase() === 'food') {
-        return 'Dining Out';
-    }
-    return rawCategory;
+// Category names are already normalized by useTransactions (via
+// normalizeTransactionCategoryFields), so this is just a display fallback.
+function expenseCategoryLabel(tx: Transaction) {
+    return tx.categoryName || tx.categoryId || 'Uncategorized';
 }
 
 function getRange(timeframe: Timeframe, today: Date, customMonth?: number, customYear?: number) {
@@ -182,7 +180,7 @@ function buildReport(transactions: Transaction[], timeframe: Timeframe, today: D
     // Spending by category (expenses only)
     const expenseByCategory: Record<string, number> = {};
     slice.filter(t => t.type === 'expense').forEach(tx => {
-        const key = normalizeExpenseCategory(tx);
+        const key = expenseCategoryLabel(tx);
         expenseByCategory[key] = (expenseByCategory[key] || 0) + tx.amount;
     });
 

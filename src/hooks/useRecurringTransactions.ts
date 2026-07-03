@@ -22,6 +22,7 @@ import {
     toTransactionFromRecurring,
 } from '@/lib/recurringEngine';
 import { getCurrentMonthEndIsoDate, toLocalIsoDate } from '@/lib/datePolicy';
+import { DEV_AUTH_BYPASS } from '@/lib/devMock';
 import { resolveCategoryForTransaction } from '@/lib/transactionHelpers';
 import {
     RecurringException,
@@ -339,9 +340,12 @@ async function clearPauseSkipExceptions(recurrenceId: string, resumeFromDate: st
 export function useRecurringTransactions() {
     const { currentUser, loading: userLoading } = useUser();
     const [recurringTransactions, setRecurringTransactions] = useState<RecurringTransaction[]>([]);
-    const [loading, setLoading] = useState(true);
+    // Recurring series have no dev-mock store, so dev-bypass just shows an
+    // empty list instead of spamming Firestore permission errors.
+    const [loading, setLoading] = useState(!DEV_AUTH_BYPASS);
 
     useEffect(() => {
+        if (DEV_AUTH_BYPASS) return;
         if (userLoading) return;
         if (!currentUser) {
             queueMicrotask(() => {
@@ -471,6 +475,7 @@ export function useRecurringTransactions() {
 }
 
 export async function syncAllRecurringSeriesOccurrences() {
+    if (DEV_AUTH_BYPASS) return;
     const snapshot = await getDocs(query(collection(db, RECURRING_COLLECTION)));
     const rows = snapshot.docs.map((docSnapshot) => (
         toRecurringTransaction(docSnapshot.id, docSnapshot.data() as Record<string, unknown>)
