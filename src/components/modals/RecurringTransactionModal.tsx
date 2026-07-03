@@ -9,6 +9,7 @@ import { RecurringFrequency, RecurringTransaction } from '@/types/recurring';
 import { resolveCategoryForTransaction } from '@/lib/transactionHelpers';
 import { Transaction } from '@/types/transactions';
 import { toLocalIsoDate } from '@/lib/datePolicy';
+import { OWNER_OPTIONS } from '@/lib/owners';
 
 type RecurringFormInput = {
     name: string;
@@ -30,13 +31,28 @@ interface RecurringTransactionModalProps {
     initialRecurring?: RecurringTransaction | null;
 }
 
-const OWNER_OPTIONS = [
-    { label: 'Shared', ownerId: 'shared', ownerType: 'shared' as const },
-    { label: 'Eden', ownerId: 'eden', ownerType: 'individual' as const },
-    { label: 'Sivan', ownerId: 'sivan', ownerType: 'individual' as const },
-];
-
 const FREQUENCY_OPTIONS: RecurringFrequency[] = ['daily', 'weekly', 'bi-weekly', 'monthly'];
+
+function buildFormState(initialRecurring: RecurringTransaction | null | undefined, today: string) {
+    const type = initialRecurring?.type ?? 'expense';
+    const category = resolveCategoryForTransaction({
+        type,
+        categoryId: initialRecurring?.categoryId,
+        categoryName: initialRecurring?.categoryName,
+    });
+
+    return {
+        name: initialRecurring?.name ?? '',
+        amount: initialRecurring ? String(initialRecurring.amount) : '',
+        type,
+        categoryId: category.id,
+        ownerId: initialRecurring?.ownerId ?? 'shared',
+        ownerType: initialRecurring?.ownerType ?? 'shared',
+        frequency: initialRecurring?.frequency ?? 'monthly',
+        startDate: initialRecurring?.startDate ?? today,
+        endDate: initialRecurring?.endDate ?? '',
+    };
+}
 
 export function RecurringTransactionModal({
     isOpen,
@@ -46,46 +62,12 @@ export function RecurringTransactionModal({
 }: RecurringTransactionModalProps) {
     const today = useMemo(() => toLocalIsoDate(), []);
     const [submitting, setSubmitting] = useState(false);
-    const [form, setForm] = useState(() => {
-        const type = initialRecurring?.type ?? 'expense';
-        const category = resolveCategoryForTransaction({
-            type,
-            categoryId: initialRecurring?.categoryId,
-            categoryName: initialRecurring?.categoryName,
-        });
+    const [form, setForm] = useState(() => buildFormState(initialRecurring, today));
 
-        return {
-            name: initialRecurring?.name ?? '',
-            amount: initialRecurring ? String(initialRecurring.amount) : '',
-            type,
-            categoryId: category.id,
-            ownerId: initialRecurring?.ownerId ?? 'shared',
-            ownerType: initialRecurring?.ownerType ?? 'shared',
-            frequency: initialRecurring?.frequency ?? 'monthly',
-            startDate: initialRecurring?.startDate ?? today,
-            endDate: initialRecurring?.endDate ?? '',
-        };
-    });
-
+    // Re-seed the form each time the modal opens (it stays mounted between opens).
     useEffect(() => {
         if (!isOpen) return;
-        const type = initialRecurring?.type ?? 'expense';
-        const category = resolveCategoryForTransaction({
-            type,
-            categoryId: initialRecurring?.categoryId,
-            categoryName: initialRecurring?.categoryName,
-        });
-        setForm({
-            name: initialRecurring?.name ?? '',
-            amount: initialRecurring ? String(initialRecurring.amount) : '',
-            type,
-            categoryId: category.id,
-            ownerId: initialRecurring?.ownerId ?? 'shared',
-            ownerType: initialRecurring?.ownerType ?? 'shared',
-            frequency: initialRecurring?.frequency ?? 'monthly',
-            startDate: initialRecurring?.startDate ?? today,
-            endDate: initialRecurring?.endDate ?? '',
-        });
+        setForm(buildFormState(initialRecurring, today));
     }, [initialRecurring, isOpen, today]);
 
     const filteredCategories = useMemo(

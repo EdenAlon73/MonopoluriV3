@@ -18,6 +18,7 @@ import { getCategoryIcon } from "@/lib/categoryIcons";
 import { Transaction } from "@/types/transactions";
 import { resolveCategoryForTransaction } from "@/lib/transactionHelpers";
 import { getCurrentMonthEndIsoDate, isDateAfterCurrentMonth, toLocalIsoDate } from "@/lib/datePolicy";
+import { formLabelToOwner, ownerIdToFormLabel } from "@/lib/owners";
 
 type StepKey = "type" | "description" | "amount" | "category" | "date" | "owner" | "review";
 
@@ -103,13 +104,7 @@ export function MultiStepTransactionForm({
             amount: initialTransaction ? String(initialTransaction.amount) : "",
             categoryId: resolvedCategory.id,
             date: initialTransaction?.date ?? today,
-            owner: initialTransaction?.ownerId === "shared"
-                ? "Shared"
-                : initialTransaction?.ownerId?.toLowerCase() === "eden"
-                    ? "Eden"
-                    : initialTransaction?.ownerId?.toLowerCase() === "sivan"
-                        ? "Sivan"
-                        : "Shared",
+            owner: ownerIdToFormLabel(initialTransaction?.ownerId),
         };
     });
 
@@ -188,8 +183,7 @@ export function MultiStepTransactionForm({
                 type: form.type,
                 categoryId: category.id,
                 categoryName: category.name,
-                ownerId: form.owner === "Shared" ? "shared" : form.owner.toLowerCase(),
-                ownerType: form.owner === "Shared" ? "shared" : "individual",
+                ...formLabelToOwner(form.owner),
                 frequency: "one-time",
                 hasReceipt: false,
             };

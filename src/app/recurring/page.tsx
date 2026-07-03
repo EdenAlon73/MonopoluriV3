@@ -7,13 +7,7 @@ import { useRecurringTransactions } from '@/hooks/useRecurringTransactions';
 import { RecurringTransaction } from '@/types/recurring';
 import { RecurringFormInput, RecurringTransactionModal } from '@/components/modals/RecurringTransactionModal';
 import { getCurrentMonthEndIsoDate, toLocalIsoDate } from '@/lib/datePolicy';
-
-function ownerLabel(ownerId: string | null, ownerType: RecurringTransaction['ownerType']) {
-    if (ownerType === 'shared') return 'Shared';
-    if (ownerId === 'eden') return 'Eden';
-    if (ownerId === 'sivan') return 'Sivan';
-    return 'Individual';
-}
+import { ownerLabel } from '@/lib/owners';
 
 export default function RecurringPage() {
     const {

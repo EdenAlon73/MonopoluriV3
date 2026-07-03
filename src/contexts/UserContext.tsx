@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { auth, googleProvider } from '@/lib/firebase';
 import { signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
+import { USER_PROFILES, userTypeFromEmail } from '@/lib/owners';
 
 export type UserType = 'eden' | 'sivan';
 
@@ -48,13 +49,12 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         }
         const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
             if (firebaseUser) {
-                const isSivan = firebaseUser.email?.includes('sivan') || false;
                 setCurrentUser({
                     id: firebaseUser.uid,
                     name: firebaseUser.displayName || 'User',
                     email: firebaseUser.email,
                     photoURL: firebaseUser.photoURL,
-                    color: isSivan ? '#ffcc00' : '#0073ea'
+                    color: USER_PROFILES[userTypeFromEmail(firebaseUser.email)].color,
                 });
             } else {
                 setCurrentUser(null);

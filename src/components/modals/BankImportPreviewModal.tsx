@@ -12,6 +12,7 @@ import {
     categoryNameFor,
 } from '@/lib/bankCsvImport';
 import { Transaction } from '@/types/transactions';
+import { ownerLabel } from '@/lib/owners';
 
 interface BankImportPreviewModalProps {
     isOpen: boolean;
@@ -55,13 +56,6 @@ function matchBadgeClass(matchKind: 'exact' | 'possible') {
     return matchKind === 'exact'
         ? 'bg-amber-100 text-amber-800'
         : 'bg-blue-100 text-blue-800';
-}
-
-function ownerLabel(tx: Pick<Transaction, 'ownerType' | 'ownerId'>) {
-    if (tx.ownerType === 'shared') return 'Shared';
-    if (tx.ownerId === 'eden') return 'Eden';
-    if (tx.ownerId === 'sivan') return 'Sivan';
-    return 'Individual';
 }
 
 export function BankImportPreviewModal({
@@ -278,7 +272,7 @@ export function BankImportPreviewModal({
                                                     <span className={match.type === 'expense' ? 'text-[#e2445c]' : 'text-[#258750]'}>
                                                         {match.type === 'expense' ? '-' : '+'}{match.amount.toFixed(2)}
                                                     </span>
-                                                    <span>{ownerLabel(match)}</span>
+                                                    <span>{ownerLabel(match.ownerId, match.ownerType)}</span>
                                                 </div>
                                             ))}
                                         </div>

@@ -20,6 +20,7 @@ import { User } from '@/contexts/UserContext';
 import { Transaction } from '@/types/transactions';
 import { previewLegacyRecurringMigration, RecurringMigrationPreview, runLegacyRecurringMigration } from '@/lib/recurringMigration';
 import { parseDelimitedCsv, normalizeHeader, toIsoDate, parseAmount, dateAmountSignature } from '@/lib/csvHelpers';
+import { isEdenAccount, ownerLabel, parseOwnerString } from '@/lib/owners';
 import { parseBankCsv, isBankCsv, BankRow } from '@/lib/bankCsvImport';
 import { BankImportPreviewModal } from '@/components/modals/BankImportPreviewModal';
 import {
@@ -43,10 +44,6 @@ type DockItem = {
 type ExportMode = 'month' | 'range';
 type DeleteMode = 'all' | 'month' | 'range';
 
-function toOwnerLabel(tx: Transaction) {
-    return tx.ownerType === 'shared' ? 'Shared' : 'Individual';
-}
-
 function escapeCsvValue(value: string | number) {
     const text = String(value ?? '');
     if (/[",\n]/.test(text)) {
@@ -61,20 +58,6 @@ function getCreatedAtSeconds(value: unknown): number {
         if (typeof seconds === 'number') return seconds;
     }
     return 0;
-}
-
-function parseOwner(ownerRaw: string) {
-    const owner = ownerRaw.trim().toLowerCase();
-    if (!owner || owner === 'shared' || owner === 'joint' || owner === 'both') {
-        return { ownerType: 'shared' as const, ownerId: 'shared' };
-    }
-    if (owner.includes('eden')) {
-        return { ownerType: 'individual' as const, ownerId: 'eden' };
-    }
-    if (owner.includes('sivan')) {
-        return { ownerType: 'individual' as const, ownerId: 'sivan' };
-    }
-    return { ownerType: 'individual' as const, ownerId: 'individual' };
 }
 
 function ProfileMenu({ currentUser, onLogout }: { currentUser: User; onLogout: () => Promise<void> }) {
@@ -458,7 +441,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 tx.date,
                 tx.name,
                 tx.categoryName || tx.categoryId || 'Uncategorized',
-                toOwnerLabel(tx),
+                ownerLabel(tx.ownerId, tx.ownerType),
                 amount,
             ];
         });
@@ -594,7 +577,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                     continue;
                 }
 
-                const owner = parseOwner(ownerRaw);
+                const owner = parseOwnerString(ownerRaw);
 
                 const txRef = doc(collection(db, 'transactions'));
                 batch.set(txRef, {
@@ -811,7 +794,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     ], []);
 
     const isFabRoute = pathname.startsWith('/transactions') || pathname.startsWith('/goals') || pathname.startsWith('/recurring');
-    const canRunRecurringMigration = (currentUser?.email?.toLowerCase() ?? '').includes('eden');
+    const canRunRecurringMigration = isEdenAccount(currentUser?.email);
 
     const handlePreviewRecurringMigration = async () => {
         setMigrationPreviewLoading(true);
