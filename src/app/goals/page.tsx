@@ -118,7 +118,7 @@ export default function GoalsPage() {
                     const deadline = goal.deadline ? formatRelativeDeadline(goal.deadline) : null;
 
                     return (
-                        <Card key={goal.id} className="p-6 hover:shadow-raised transition-shadow">
+                        <Card key={goal.id} className="p-6 hover:shadow-raised transition-shadow animate-in fade-in duration-200 motion-reduce:animate-none">
                             <div className="flex justify-between items-start mb-4">
                                 <div className={`p-3 rounded-xl ${COLOR_MAP[goal.color] || 'bg-surface-inset'}`}>
                                     <Icon size={24} />

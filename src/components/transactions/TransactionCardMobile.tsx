@@ -44,7 +44,7 @@ export function TransactionCardMobile({
     const ownerText = ownerLabel(tx.ownerId, tx.ownerType);
 
     return (
-        <div className="bg-white border border-border rounded-card p-4 shadow-card">
+        <div className="bg-white border border-border rounded-card p-4 shadow-card animate-in fade-in duration-200 motion-reduce:animate-none">
             <div className="flex items-start gap-3">
                 <div
                     className="flex-shrink-0 w-10 h-10 rounded-lg flex items-center justify-center"

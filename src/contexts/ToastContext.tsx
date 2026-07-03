@@ -24,7 +24,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             {children}
             {toast && (
                 // bottom-24 on mobile keeps the toast clear of the dock nav
-                <div className="fixed bottom-24 sm:bottom-6 left-4 right-4 sm:left-auto sm:right-6 z-[200] space-y-3 sm:w-[400px]" aria-live="polite">
+                <div className="fixed bottom-24 sm:bottom-6 left-4 right-4 sm:left-auto sm:right-6 z-[200] space-y-3 sm:w-[400px] animate-in fade-in slide-in-from-bottom-4 duration-300 motion-reduce:animate-none" aria-live="polite">
                     <Alert
                         variant={toast.variant === 'success' ? 'success' : 'error'}
                         isNotification
