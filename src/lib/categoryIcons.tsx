@@ -46,28 +46,33 @@ export function getCategoryIcon(id: string | undefined | null): LucideIcon {
     return CATEGORY_ICONS[id] ?? Package;
 }
 
-// Per-category colors. Each category gets a unique, saturated hex that reads
-// well as text on white and works as a soft tint on pill/icon backgrounds.
-// Shared so the transactions list, wizard, and any future surfaces stay in sync.
+// Per-category colors, shared by the transactions list, wizard, and the
+// analytics pie so every surface stays in sync. The EXPENSE set is designed
+// for maximum hue separation (they appear together in the pie chart) —
+// roughly one hue family per category, ordered so the typically-largest
+// categories are the most distinct. Every value must stay dark enough to
+// read as badge text on its 10% tint over white.
 export const CATEGORY_COLORS: Record<string, string> = {
-    salary: "#16A34A",
-    freelance: "#0284C7",
-    gift: "#9333EA",
-    refunds: "#0D9488",
-    other: "#64748B",
-    housing: "#DC2626",
-    food: "#EA580C",
-    groceries: "#65A30D",
-    insurance: "#0891B2",
-    subscriptions: "#CA8A04",
-    transport: "#2563EB",
-    travel: "#8B5CF6",
-    shopping: "#DB2777",
-    utilities: "#D97706",
-    entertainment: "#C026D3",
-    health: "#E11D48",
-    "personal-care": "#059669",
-    misc: "#71717A",
+    // income (never in the expense pie, so hue overlap is fine)
+    salary: "#2B8A3E", // green
+    freelance: "#1971C2", // blue
+    gift: "#7048E8", // violet
+    refunds: "#099268", // teal
+    other: "#64748B", // slate
+    // expenses — one distinct hue each
+    housing: "#E03131", // red (anchor — usually the biggest slice)
+    shopping: "#D6336C", // magenta
+    groceries: "#2F9E44", // green
+    food: "#F76707", // orange (Dining Out)
+    travel: "#1C7ED6", // blue
+    health: "#0B7285", // dark cyan
+    utilities: "#B8860B", // dark gold
+    entertainment: "#9C36B5", // purple
+    transport: "#0CA678", // teal
+    subscriptions: "#9A6324", // brown
+    "personal-care": "#66A80F", // olive-lime
+    insurance: "#3B5BDB", // indigo
+    misc: "#868E96", // gray (neutral filler)
 };
 
 const FALLBACK_COLOR = "#71717A";
