@@ -20,6 +20,7 @@ import { getCategoryColor } from "@/lib/categoryIcons";
 type Timeframe = 'This Month' | 'Last 3 Months' | 'YTD' | 'All Time' | 'Custom Month';
 
 const TIMEFRAMES: Timeframe[] = ['This Month', 'Last 3 Months', 'YTD', 'All Time'];
+const CHART_INITIAL_DIMENSION = { width: 1, height: 1 };
 
 interface AnalyticsReport {
     netWorth: number;
@@ -313,14 +314,14 @@ export default function AnalyticsPage() {
                         </Card>
                     </div>
 
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div className="grid min-w-0 grid-cols-1 lg:grid-cols-3 gap-6">
                         {/* Income vs Expense Chart */}
-                        <Card className="lg:col-span-2">
+                        <Card className="min-w-0 lg:col-span-2">
                             <CardHeader>
                                 <CardTitle>Income vs Expenses</CardTitle>
                             </CardHeader>
-                            <CardContent className="h-[300px]">
-                                <ResponsiveContainer width="100%" height="100%">
+                            <CardContent className="h-[300px] min-w-0">
+                                <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
                                     <BarChart data={report.trends} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
                                         <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: CHART_COLORS.axis }} />
                                         <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: CHART_COLORS.axis }} tickFormatter={(val) => `€${val}`} />
@@ -336,16 +337,16 @@ export default function AnalyticsPage() {
                         </Card>
 
                         {/* Spending Breakdown */}
-                        <Card>
+                        <Card className="min-w-0">
                             <CardHeader>
                                 <CardTitle>Spending by Category</CardTitle>
                             </CardHeader>
-                            <CardContent className="flex flex-col items-center justify-center">
+                            <CardContent className="flex min-w-0 flex-col items-center justify-center">
                                 {report.spending.length === 0 ? (
                                     <div className="text-ink-secondary text-sm py-8">No expenses in this timeframe.</div>
                                 ) : (
                                     <>
-                                        <ResponsiveContainer width="100%" height={200}>
+                                        <ResponsiveContainer width="100%" height={200} minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
                                             <PieChart>
                                                 <Pie
                                                     data={report.spending}

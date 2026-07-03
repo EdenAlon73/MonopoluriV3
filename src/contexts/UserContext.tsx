@@ -73,6 +73,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
             await signInWithPopup(auth, googleProvider);
         } catch (error) {
             console.error("Login failed", error);
+            throw error;
         }
     };
 
@@ -85,6 +86,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
             await signOut(auth);
         } catch (error) {
             console.error("Logout failed", error);
+            throw error;
         }
     };
 

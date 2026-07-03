@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { ArrowRight, Loader2, LogOut } from "lucide-react";
@@ -44,12 +44,17 @@ export function AuthForm() {
         return currentUser.name.split(" ")[0];
     }, [currentUser]);
 
+    useEffect(() => {
+        if (currentUser) {
+            router.replace("/transactions");
+        }
+    }, [currentUser, router]);
+
     const handleGoogleSignIn = async () => {
         setAuthLoading(true);
         setError(null);
         try {
             await login();
-            router.push("/transactions");
         } catch (err) {
             console.error(err);
             setError("Could not start Google sign-in. Please try again.");
