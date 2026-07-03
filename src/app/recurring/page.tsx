@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { useRecurringTransactions } from '@/hooks/useRecurringTransactions';
 import { RecurringTransaction } from '@/types/recurring';
 import { RecurringFormInput, RecurringTransactionModal } from '@/components/modals/RecurringTransactionModal';
+import { getCurrentMonthEndIsoDate, toLocalIsoDate } from '@/lib/datePolicy';
 
 function ownerLabel(ownerId: string | null, ownerType: RecurringTransaction['ownerType']) {
     if (ownerType === 'shared') return 'Shared';
@@ -31,6 +32,8 @@ export default function RecurringPage() {
     const [editingRecurring, setEditingRecurring] = useState<RecurringTransaction | null>(null);
     const [saving, setSaving] = useState(false);
     const [resumeDates, setResumeDates] = useState<Record<string, string>>({});
+    const today = useMemo(() => toLocalIsoDate(), []);
+    const currentMonthEnd = useMemo(() => getCurrentMonthEndIsoDate(), []);
 
     useEffect(() => {
         const params = new URLSearchParams(window.location.search);
@@ -172,7 +175,8 @@ export default function RecurringPage() {
                                                         <input
                                                             type="date"
                                                             className="h-7 px-2 text-xs border border-gray-300 rounded-md"
-                                                            value={resumeDates[item.id] ?? new Date().toISOString().split('T')[0]}
+                                                            value={resumeDates[item.id] ?? today}
+                                                            max={currentMonthEnd}
                                                             onChange={(event) => {
                                                                 const value = event.target.value;
                                                                 setResumeDates((prev) => ({ ...prev, [item.id]: value }));
@@ -181,7 +185,7 @@ export default function RecurringPage() {
                                                         <button
                                                             className="text-xs px-2 py-1 rounded-md border border-green-200 text-green-700 hover:bg-green-50"
                                                             onClick={async () => {
-                                                                const resumeDate = resumeDates[item.id] ?? new Date().toISOString().split('T')[0];
+                                                                const resumeDate = resumeDates[item.id] ?? today;
                                                                 await resumeRecurring(item.id, resumeDate);
                                                             }}
                                                         >

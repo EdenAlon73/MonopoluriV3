@@ -18,10 +18,9 @@ import { useUser } from '@/contexts/UserContext';
 import {
     clampAnchorDay,
     generateRecurringDates,
-    getDefaultHorizonEnd,
-    RECURRING_HORIZON_MONTHS,
     toTransactionFromRecurring,
 } from '@/lib/recurringEngine';
+import { getCurrentMonthEndIsoDate, toLocalIsoDate } from '@/lib/datePolicy';
 import { resolveCategoryForTransaction } from '@/lib/transactionHelpers';
 import {
     RecurringException,
@@ -199,8 +198,8 @@ async function commitInChunks(ops: Array<(batch: ReturnType<typeof writeBatch>) 
 }
 
 async function syncRecurringSeriesOccurrences(recurrence: RecurringTransaction) {
-    const today = new Date().toISOString().split('T')[0];
-    const horizonEnd = getDefaultHorizonEnd(today);
+    const today = toLocalIsoDate();
+    const horizonEnd = getCurrentMonthEndIsoDate();
 
     const [existingSnapshot, exceptionsSnapshot] = await Promise.all([
         getDocs(query(collection(db, TRANSACTIONS_COLLECTION), where('recurrenceId', '==', recurrence.id))),
@@ -293,7 +292,7 @@ async function deleteSeriesData(recurrenceId: string) {
 }
 
 async function ensurePauseSkipExceptions(recurrence: RecurringTransaction, fromDate: string) {
-    const horizonEnd = getDefaultHorizonEnd(fromDate);
+    const horizonEnd = getCurrentMonthEndIsoDate();
     const datesToSkip = generateRecurringDates({
         frequency: recurrence.frequency,
         startDate: recurrence.startDate,
@@ -401,7 +400,7 @@ export function useRecurringTransactions() {
         const snapshot = await getDoc(recurrenceRef);
         if (!snapshot.exists()) return;
         const recurrence = toRecurringTransaction(id, snapshot.data() as Record<string, unknown>);
-        const effectivePauseDate = pauseFromDate ?? new Date().toISOString().split('T')[0];
+        const effectivePauseDate = pauseFromDate ?? toLocalIsoDate();
 
         await ensurePauseSkipExceptions(recurrence, effectivePauseDate);
         await updateDoc(recurrenceRef, {
@@ -421,7 +420,7 @@ export function useRecurringTransactions() {
         const snapshot = await getDoc(recurrenceRef);
         if (!snapshot.exists()) return;
         const recurrence = toRecurringTransaction(id, snapshot.data() as Record<string, unknown>);
-        const effectiveResumeDate = resumeFromDate ?? new Date().toISOString().split('T')[0];
+        const effectiveResumeDate = resumeFromDate ?? toLocalIsoDate();
 
         await clearPauseSkipExceptions(id, effectiveResumeDate);
         await updateDoc(recurrenceRef, {
@@ -442,14 +441,7 @@ export function useRecurringTransactions() {
 
     const syncAllRecurring = useCallback(async () => {
         if (!currentUser) throw new Error('Must be logged in');
-        const snapshot = await getDocs(query(collection(db, RECURRING_COLLECTION)));
-        const rows = snapshot.docs.map((docSnapshot) => (
-            toRecurringTransaction(docSnapshot.id, docSnapshot.data() as Record<string, unknown>)
-        ));
-
-        for (const recurrence of rows) {
-            await syncRecurringSeriesOccurrences(recurrence);
-        }
+        await syncAllRecurringSeriesOccurrences();
     }, [currentUser]);
 
     const stats = useMemo(() => {
@@ -461,7 +453,6 @@ export function useRecurringTransactions() {
             paused,
             monthly,
             total: recurringTransactions.length,
-            horizonMonths: RECURRING_HORIZON_MONTHS,
         };
     }, [recurringTransactions]);
 
@@ -476,4 +467,15 @@ export function useRecurringTransactions() {
         deleteRecurring,
         syncAllRecurring,
     };
+}
+
+export async function syncAllRecurringSeriesOccurrences() {
+    const snapshot = await getDocs(query(collection(db, RECURRING_COLLECTION)));
+    const rows = snapshot.docs.map((docSnapshot) => (
+        toRecurringTransaction(docSnapshot.id, docSnapshot.data() as Record<string, unknown>)
+    ));
+
+    for (const recurrence of rows) {
+        await syncRecurringSeriesOccurrences(recurrence);
+    }
 }

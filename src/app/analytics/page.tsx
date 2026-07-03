@@ -7,6 +7,7 @@ import { ArrowUpRight, ArrowDownRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTransactions } from "@/hooks/useTransactions";
 import { Transaction } from "@/types/transactions";
+import { buildVisibleMonthOptions, getCurrentMonthKey, toLocalIsoDate } from "@/lib/datePolicy";
 
 type Timeframe = 'This Month' | 'Last 3 Months' | 'YTD' | 'All Time' | 'Custom Month';
 
@@ -93,7 +94,7 @@ function isWithinRange(date: Date, start: Date | null, end: Date | null) {
 
 function buildReport(transactions: Transaction[], timeframe: Timeframe, today: Date, customMonth?: number, customYear?: number): AnalyticsReport {
     // Filter out future transactions (only include up to today)
-    const currentDateStr = today.toISOString().split('T')[0];
+    const currentDateStr = toLocalIsoDate(today);
     const pastTransactions = transactions.filter(t => t.date <= currentDateStr);
     
     if (pastTransactions.length === 0) {
@@ -223,22 +224,21 @@ export default function AnalyticsPage() {
     const { transactions, loading } = useTransactions();
     const [timeframe, setTimeframe] = useState<Timeframe>('This Month');
     const today = useMemo(() => new Date(), []);
-    const [customMonth, setCustomMonth] = useState(today.getMonth());
-    const [customYear, setCustomYear] = useState(today.getFullYear());
+    const currentMonthKey = useMemo(() => getCurrentMonthKey(today), [today]);
+    const [customMonthKey, setCustomMonthKey] = useState(currentMonthKey);
 
-    // Generate month options (last 12 months + next 12 months)
     const monthOptions = useMemo(() => {
-        const options = [];
-        for (let i = -12; i <= 12; i++) {
-            const date = new Date(today.getFullYear(), today.getMonth() + i, 1);
-            options.push({
-                month: date.getMonth(),
-                year: date.getFullYear(),
-                label: date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
-            });
-        }
-        return options;
-    }, [today]);
+        return buildVisibleMonthOptions(transactions.map((tx) => tx.date), today);
+    }, [transactions, today]);
+
+    const effectiveCustomMonthKey = monthOptions.some((option) => option.value === customMonthKey)
+        ? customMonthKey
+        : currentMonthKey;
+
+    const [customYear, customMonth] = useMemo(() => {
+        const [year, month] = effectiveCustomMonthKey.split('-').map(Number);
+        return [year, month - 1];
+    }, [effectiveCustomMonthKey]);
 
     const report = useMemo(
         () => buildReport(transactions, timeframe, today, customMonth, customYear),
@@ -270,19 +270,17 @@ export default function AnalyticsPage() {
                             "px-2 sm:px-3 py-1.5 text-xs sm:text-sm rounded-md transition-all cursor-pointer focus:outline-none appearance-none bg-transparent flex-shrink-0 min-w-[100px]",
                             timeframe === 'Custom Month' ? "bg-[#0073ea] text-white" : "text-gray-600 hover:bg-gray-100"
                         )}
-                        value={timeframe === 'Custom Month' ? `${customYear}-${customMonth}` : ''}
+                        value={timeframe === 'Custom Month' ? effectiveCustomMonthKey : ''}
                         onChange={(e) => {
                             if (e.target.value) {
-                                const [year, month] = e.target.value.split('-').map(Number);
-                                setCustomYear(year);
-                                setCustomMonth(month);
+                                setCustomMonthKey(e.target.value);
                                 setTimeframe('Custom Month');
                             }
                         }}
                     >
                         <option value="">Select Month</option>
                         {monthOptions.map(opt => (
-                            <option key={`${opt.year}-${opt.month}`} value={`${opt.year}-${opt.month}`}>
+                            <option key={opt.value} value={opt.value}>
                                 {opt.label}
                             </option>
                         ))}

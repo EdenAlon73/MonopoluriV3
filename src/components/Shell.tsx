@@ -22,6 +22,15 @@ import { previewLegacyRecurringMigration, RecurringMigrationPreview, runLegacyRe
 import { parseDelimitedCsv, normalizeHeader, toIsoDate, parseAmount, dateAmountSignature } from '@/lib/csvHelpers';
 import { parseBankCsv, isBankCsv, BankRow } from '@/lib/bankCsvImport';
 import { BankImportPreviewModal } from '@/components/modals/BankImportPreviewModal';
+import {
+    buildVisibleMonthOptions,
+    getCurrentMonthEndIsoDate,
+    getCurrentMonthStartIsoDate,
+    isDateAfterCurrentMonth,
+    isVisibleTransactionDate,
+    minIsoDate,
+    toLocalIsoDate,
+} from '@/lib/datePolicy';
 
 type DockItem = {
     icon: typeof Wallet;
@@ -125,7 +134,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     const [skipDuplicateImports, setSkipDuplicateImports] = useState(true);
     const [importInputKey, setImportInputKey] = useState(0);
     const [bankImportFile, setBankImportFile] = useState<File | null>(null);
-    const [bankImportPreview, setBankImportPreview] = useState<{ rows: BankRow[]; existingTransactions: Transaction[]; skippedInvalid: number } | null>(null);
+    const [bankImportPreview, setBankImportPreview] = useState<{ rows: BankRow[]; existingTransactions: Transaction[]; skippedInvalid: number; skippedFuture: number } | null>(null);
     const [bankImporting, setBankImporting] = useState(false);
     const [bankImportInputKey, setBankImportInputKey] = useState(0);
     const [openingBankPreview, setOpeningBankPreview] = useState(false);
@@ -144,12 +153,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
     const [migrationRunning, setMigrationRunning] = useState(false);
     const [migrationConfirmText, setMigrationConfirmText] = useState('');
     const isAuthPage = pathname.startsWith('/auth');
-    const todayISO = useMemo(() => new Date().toISOString().split('T')[0], []);
-    const defaultStartISO = useMemo(() => {
-        const d = new Date();
-        d.setDate(1);
-        return d.toISOString().split('T')[0];
-    }, []);
+    const todayISO = useMemo(() => toLocalIsoDate(), []);
+    const currentMonthEndISO = useMemo(() => getCurrentMonthEndIsoDate(), []);
+    const defaultStartISO = useMemo(() => getCurrentMonthStartIsoDate(), []);
 
     useEffect(() => {
         if (!toast) return;
@@ -177,50 +183,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
     }, [currentUser, isAuthPage, router, userLoading]);
 
     const exportableTransactions = useMemo(() => {
-        return transactions.filter((tx) => Boolean(tx.date));
+        return transactions.filter((tx) => Boolean(tx.date) && isVisibleTransactionDate(tx.date));
     }, [transactions]);
 
     const exportMonthOptions = useMemo(() => {
-        const months = new Map<string, { value: string; label: string; count: number }>();
-        exportableTransactions.forEach((tx) => {
-            const [year, month] = tx.date.split('-');
-            if (!year || !month) return;
-            const value = `${year}-${month}`;
-            if (!months.has(value)) {
-                const monthDate = new Date(Number(year), Number(month) - 1, 1);
-                months.set(value, {
-                    value,
-                    label: monthDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
-                    count: 0,
-                });
-            }
-            const entry = months.get(value);
-            if (entry) entry.count += 1;
-        });
-
-        return Array.from(months.values()).sort((a, b) => b.value.localeCompare(a.value));
+        return buildVisibleMonthOptions(exportableTransactions.map((tx) => tx.date));
     }, [exportableTransactions]);
 
     const transactionMonthOptions = useMemo(() => {
-        const months = new Map<string, { value: string; label: string; count: number }>();
-        transactions.forEach((tx) => {
-            if (!tx.date) return;
-            const [year, month] = tx.date.split('-');
-            if (!year || !month) return;
-            const value = `${year}-${month}`;
-            if (!months.has(value)) {
-                const monthDate = new Date(Number(year), Number(month) - 1, 1);
-                months.set(value, {
-                    value,
-                    label: monthDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
-                    count: 0,
-                });
-            }
-            const entry = months.get(value);
-            if (entry) entry.count += 1;
-        });
-
-        return Array.from(months.values()).sort((a, b) => b.value.localeCompare(a.value));
+        return buildVisibleMonthOptions(transactions.map((tx) => tx.date));
     }, [transactions]);
 
     const categoriesByName = useMemo(() => {
@@ -268,19 +239,28 @@ export function Shell({ children }: { children: React.ReactNode }) {
         selectedDeleteMonth,
         defaultStartISO,
         todayISO,
+        currentMonthEndISO,
     ]);
 
     useEffect(() => {
         if (rangeStartDate && rangeEndDate && rangeEndDate < rangeStartDate) {
             setRangeEndDate(rangeStartDate);
+        } else if (rangeEndDate && rangeEndDate > currentMonthEndISO) {
+            setRangeEndDate(currentMonthEndISO);
+        } else if (rangeStartDate && rangeStartDate > currentMonthEndISO) {
+            setRangeStartDate(currentMonthEndISO);
         }
-    }, [rangeStartDate, rangeEndDate]);
+    }, [currentMonthEndISO, rangeStartDate, rangeEndDate]);
 
     useEffect(() => {
         if (deleteRangeStart && deleteRangeEnd && deleteRangeEnd < deleteRangeStart) {
             setDeleteRangeEnd(deleteRangeStart);
+        } else if (deleteRangeEnd && deleteRangeEnd > currentMonthEndISO) {
+            setDeleteRangeEnd(currentMonthEndISO);
+        } else if (deleteRangeStart && deleteRangeStart > currentMonthEndISO) {
+            setDeleteRangeStart(currentMonthEndISO);
         }
-    }, [deleteRangeStart, deleteRangeEnd]);
+    }, [currentMonthEndISO, deleteRangeStart, deleteRangeEnd]);
 
     const exportRows = useMemo(() => {
         let filtered = exportableTransactions;
@@ -290,7 +270,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             filtered = filtered.filter((tx) => tx.date.startsWith(`${selectedExportMonth}-`));
         } else {
             if (!rangeStartDate || !rangeEndDate) return [];
-            filtered = filtered.filter((tx) => tx.date >= rangeStartDate && tx.date <= rangeEndDate);
+            filtered = filtered.filter((tx) => tx.date >= rangeStartDate && tx.date <= rangeEndDate && isVisibleTransactionDate(tx.date));
         }
 
         return [...filtered].sort((a, b) => {
@@ -548,6 +528,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             let importedCount = 0;
             let skippedCount = 0;
             let skippedDuplicateCount = 0;
+            let skippedFutureCount = 0;
             let batch = writeBatch(db);
             let pendingOps = 0;
             const existingDateAmountSignatures = new Set<string>();
@@ -578,6 +559,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 const parsedAmount = parseAmount(amountRaw);
                 if (!date || !parsedAmount || parsedAmount.amount <= 0) {
                     skippedCount++;
+                    continue;
+                }
+                if (isDateAfterCurrentMonth(date)) {
+                    skippedFutureCount++;
                     continue;
                 }
 
@@ -648,7 +633,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 if (skipDuplicateImports && skippedDuplicateCount > 0) {
                     setToast({
                         variant: 'error',
-                        message: `No new rows imported. Skipped ${skippedDuplicateCount} duplicate row${skippedDuplicateCount === 1 ? '' : 's'}${skippedCount > 0 ? ` and ${skippedCount} invalid row${skippedCount === 1 ? '' : 's'}` : ''}.`,
+                        message: `No new rows imported. Skipped ${skippedDuplicateCount} duplicate row${skippedDuplicateCount === 1 ? '' : 's'}${skippedCount > 0 ? `, ${skippedCount} invalid row${skippedCount === 1 ? '' : 's'}` : ''}${skippedFutureCount > 0 ? `, and ${skippedFutureCount} future row${skippedFutureCount === 1 ? '' : 's'}` : ''}.`,
+                    });
+                } else if (skippedFutureCount > 0) {
+                    setToast({
+                        variant: 'error',
+                        message: `No new rows imported. Skipped ${skippedFutureCount} future row${skippedFutureCount === 1 ? '' : 's'} after the current month.`,
                     });
                 } else {
                     setToast({ variant: 'error', message: 'No valid rows to import from this CSV' });
@@ -662,6 +652,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
             }
             if (skippedCount > 0) {
                 summaryParts.push(`Skipped ${skippedCount} invalid row${skippedCount === 1 ? '' : 's'}.`);
+            }
+            if (skippedFutureCount > 0) {
+                summaryParts.push(`Skipped ${skippedFutureCount} future row${skippedFutureCount === 1 ? '' : 's'} after the current month.`);
             }
 
             setToast({
@@ -700,12 +693,19 @@ export function Shell({ children }: { children: React.ReactNode }) {
             }
 
             const { rows, skippedInvalid } = parseBankCsv(text);
-            if (rows.length === 0) {
-                setToast({ variant: 'error', message: 'No rows found in bank CSV' });
+            const visibleRows = rows.filter((row) => isVisibleTransactionDate(row.date));
+            const skippedFuture = rows.length - visibleRows.length;
+            if (visibleRows.length === 0) {
+                setToast({
+                    variant: 'error',
+                    message: skippedFuture > 0
+                        ? `No importable rows found. Skipped ${skippedFuture} future row${skippedFuture === 1 ? '' : 's'} after the current month.`
+                        : 'No rows found in bank CSV',
+                });
                 return;
             }
 
-            setBankImportPreview({ rows, existingTransactions: transactions, skippedInvalid });
+            setBankImportPreview({ rows: visibleRows, existingTransactions: transactions, skippedInvalid, skippedFuture });
         } catch (error) {
             console.error(error);
             setToast({ variant: 'error', message: 'Failed to read bank CSV file' });
@@ -732,8 +732,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
             let batch = writeBatch(db);
             let pendingOps = 0;
             let importedCount = 0;
+            let skippedFutureCount = bankImportPreview?.skippedFuture ?? 0;
 
             for (const row of rowsToImport) {
+                if (isDateAfterCurrentMonth(row.date)) {
+                    skippedFutureCount++;
+                    continue;
+                }
                 const category = CATEGORIES.find((c) => c.id === row.categoryId);
                 if (!category) continue;
 
@@ -773,7 +778,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
             setToast({
                 variant: 'success',
-                message: `Imported ${importedCount} row${importedCount === 1 ? '' : 's'} from bank CSV.`,
+                message: `Imported ${importedCount} row${importedCount === 1 ? '' : 's'} from bank CSV.${skippedFutureCount > 0 ? ` Skipped ${skippedFutureCount} future row${skippedFutureCount === 1 ? '' : 's'} after the current month.` : ''}`,
             });
             setBankImportPreview(null);
             setBankImportFile(null);
@@ -1001,7 +1006,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                                         className="w-full h-10 rounded-md border border-gray-300 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#0073ea]"
                                         value={rangeStartDate}
                                         onChange={(e) => setRangeStartDate(e.target.value)}
-                                        max={rangeEndDate || undefined}
+                                        max={rangeEndDate ? minIsoDate(rangeEndDate, currentMonthEndISO) : currentMonthEndISO}
                                     />
                                 </div>
                                 <div className="space-y-2">
@@ -1012,6 +1017,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                                         value={rangeEndDate}
                                         onChange={(e) => setRangeEndDate(e.target.value)}
                                         min={rangeStartDate || undefined}
+                                        max={currentMonthEndISO}
                                     />
                                 </div>
                             </div>
@@ -1217,7 +1223,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                                         className="w-full h-10 rounded-md border border-gray-300 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#0073ea]"
                                         value={deleteRangeStart}
                                         onChange={(e) => setDeleteRangeStart(e.target.value)}
-                                        max={deleteRangeEnd || undefined}
+                                        max={deleteRangeEnd ? minIsoDate(deleteRangeEnd, currentMonthEndISO) : currentMonthEndISO}
                                     />
                                 </div>
                                 <div className="space-y-2">
@@ -1228,6 +1234,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                                         value={deleteRangeEnd}
                                         onChange={(e) => setDeleteRangeEnd(e.target.value)}
                                         min={deleteRangeStart || undefined}
+                                        max={currentMonthEndISO}
                                     />
                                 </div>
                             </div>
@@ -1308,6 +1315,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                     rows={bankImportPreview.rows}
                     existingTransactions={bankImportPreview.existingTransactions}
                     skippedInvalid={bankImportPreview.skippedInvalid}
+                    skippedFuture={bankImportPreview.skippedFuture}
                     importing={bankImporting}
                     onConfirm={handleConfirmBankImport}
                 />

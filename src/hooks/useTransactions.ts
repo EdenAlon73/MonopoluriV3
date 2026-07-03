@@ -19,6 +19,8 @@ import { Transaction } from '@/types/transactions';
 import { useUser } from '@/contexts/UserContext';
 import { isTransactionOnOrAfterCutoff, normalizeTransactionCategoryFields, TRANSACTION_CUTOFF_DATE } from '@/lib/transactionHelpers';
 import { DEV_AUTH_BYPASS, makeMockId, mockTransactionsStore } from '@/lib/devMock';
+import { isDateAfterCurrentMonth, isVisibleTransactionDate } from '@/lib/datePolicy';
+import { syncAllRecurringSeriesOccurrences } from '@/hooks/useRecurringTransactions';
 
 const COLLECTION_NAME = 'transactions';
 const RECURRING_EXCEPTIONS_COLLECTION = 'recurringExceptions';
@@ -132,7 +134,7 @@ async function commitDeletes(ids: string[]) {
 
 export function useTransactions() {
     const [transactions, setTransactions] = useState<Transaction[]>(() =>
-        DEV_AUTH_BYPASS ? mockTransactionsStore.get() : [],
+        DEV_AUTH_BYPASS ? mockTransactionsStore.get().filter((tx) => isTransactionOnOrAfterCutoff(tx.date) && isVisibleTransactionDate(tx.date)) : [],
     );
     const [loading, setLoading] = useState(!DEV_AUTH_BYPASS);
     const { currentUser, loading: userLoading } = useUser();
@@ -153,7 +155,9 @@ export function useTransactions() {
     useEffect(() => {
         if (DEV_AUTH_BYPASS) {
             return mockTransactionsStore.subscribe(() => {
-                setTransactions([...mockTransactionsStore.get()]);
+                setTransactions(mockTransactionsStore.get().filter((tx) => (
+                    isTransactionOnOrAfterCutoff(tx.date) && isVisibleTransactionDate(tx.date)
+                )));
             });
         }
         if (userLoading) return;
@@ -170,7 +174,7 @@ export function useTransactions() {
         const unsubscribe = onSnapshot(transactionsQuery, (snapshot) => {
             const data = snapshot.docs
                 .map((docSnapshot) => toTransaction(docSnapshot.id, docSnapshot.data() as Record<string, unknown>))
-                .filter((tx) => isTransactionOnOrAfterCutoff(tx.date));
+                .filter((tx) => isTransactionOnOrAfterCutoff(tx.date) && isVisibleTransactionDate(tx.date));
             setTransactions(data);
             setLoading(false);
         }, (error) => {
@@ -196,6 +200,7 @@ export function useTransactions() {
         void (async () => {
             try {
                 await pruneLegacyTransactions();
+                await syncAllRecurringSeriesOccurrences();
             } catch (error) {
                 console.error('Error running transaction maintenance:', error);
             }
@@ -210,6 +215,9 @@ export function useTransactions() {
             occurrenceDate: undefined,
             parentTransactionId: undefined,
         });
+        if (isDateAfterCurrentMonth(normalizedTx.date)) {
+            throw new Error('Transactions cannot be dated after the current month.');
+        }
 
         if (DEV_AUTH_BYPASS) {
             const newTx: Transaction = { ...normalizedTx, id: makeMockId('tx') } as Transaction;
@@ -252,6 +260,9 @@ export function useTransactions() {
                         occurrenceDate: undefined,
                         parentTransactionId: undefined,
                     });
+                    if (isDateAfterCurrentMonth(merged.date)) {
+                        throw new Error('Transactions cannot be dated after the current month.');
+                    }
                     return { ...merged, id } as Transaction;
                 }),
             );
@@ -277,6 +288,9 @@ export function useTransactions() {
             occurrenceDate: undefined,
             parentTransactionId: undefined,
         });
+        if (isDateAfterCurrentMonth(mergedTx.date)) {
+            throw new Error('Transactions cannot be dated after the current month.');
+        }
 
         await updateDoc(txRef, {
             ...toWritableTransaction(mergedTx),

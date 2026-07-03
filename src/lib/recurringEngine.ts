@@ -1,8 +1,6 @@
 import { RecurringFrequency, RecurringTransaction } from '@/types/recurring';
 import { Transaction } from '@/types/transactions';
 
-export const RECURRING_HORIZON_MONTHS = 24;
-
 type DateParts = {
     year: number;
     month: number; // 1-12
@@ -90,18 +88,6 @@ export function getNextRecurringDate(currentDate: string, frequency: RecurringFr
     }
 }
 
-export function getDefaultHorizonEnd(todayIsoDate: string): string {
-    const parsed = parseIsoDate(todayIsoDate);
-    if (!parsed) return todayIsoDate;
-    const date = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day));
-    date.setUTCMonth(date.getUTCMonth() + RECURRING_HORIZON_MONTHS);
-    return toIsoDate({
-        year: date.getUTCFullYear(),
-        month: date.getUTCMonth() + 1,
-        day: date.getUTCDate(),
-    });
-}
-
 type GenerateRecurringDateInput = {
     frequency: RecurringFrequency;
     startDate: string;
@@ -179,4 +165,3 @@ export function toTransactionFromRecurring(recurrence: RecurringTransaction, dat
         hasReceipt: false,
     };
 }
-

@@ -17,6 +17,7 @@ import { CATEGORIES } from "@/lib/constants";
 import { getCategoryIcon } from "@/lib/categoryIcons";
 import { Transaction } from "@/types/transactions";
 import { resolveCategoryForTransaction } from "@/lib/transactionHelpers";
+import { getCurrentMonthEndIsoDate, isDateAfterCurrentMonth, toLocalIsoDate } from "@/lib/datePolicy";
 
 type StepKey = "type" | "description" | "amount" | "category" | "date" | "owner" | "review";
 
@@ -31,7 +32,7 @@ const STEP_DEFS: StepDef[] = [
     { id: "description", question: "What is this for?", subtitle: "Give it a short, recognizable name" },
     { id: "amount", question: "How much?", subtitle: "Enter the amount in euros" },
     { id: "category", question: "Pick a category", subtitle: "Helps you understand your spending" },
-    { id: "date", question: "When did it happen?", subtitle: "Past or future dates are fine" },
+    { id: "date", question: "When did it happen?", subtitle: "Dates can be in the current month or earlier" },
     { id: "owner", question: "Who owns this?", subtitle: "Shared, Eden or Sivan" },
     { id: "review", question: "All good?", subtitle: "Review and save the transaction" },
 ];
@@ -79,11 +80,12 @@ export function MultiStepTransactionForm({
     initialType = "expense",
     initialTransaction,
 }: MultiStepTransactionFormProps) {
-    const today = useMemo(() => new Date().toISOString().split("T")[0], []);
+    const today = useMemo(() => toLocalIsoDate(), []);
+    const currentMonthEnd = useMemo(() => getCurrentMonthEndIsoDate(), []);
     const yesterday = useMemo(() => {
         const d = new Date();
         d.setDate(d.getDate() - 1);
-        return d.toISOString().split("T")[0];
+        return toLocalIsoDate(d);
     }, []);
     const [currentStep, setCurrentStep] = useState(0);
     const [direction, setDirection] = useState<1 | -1>(1);
@@ -140,7 +142,7 @@ export function MultiStepTransactionForm({
         if (step.id === "description") return form.description.trim().length > 0;
         if (step.id === "amount") return parseFloat(form.amount) > 0;
         if (step.id === "category") return !!form.categoryId;
-        if (step.id === "date") return !!form.date;
+        if (step.id === "date") return !!form.date && !isDateAfterCurrentMonth(form.date);
         if (step.id === "owner") return !!form.owner;
         return true;
     }, [step, form]);
@@ -283,6 +285,7 @@ export function MultiStepTransactionForm({
                                     value={form.date}
                                     today={today}
                                     yesterday={yesterday}
+                                    maxDate={currentMonthEnd}
                                     themeColor={themeColor}
                                     themeTint={themeTint}
                                     onChange={(d) => setField("date", d)}
@@ -516,6 +519,7 @@ function DatePicker({
     value,
     today,
     yesterday,
+    maxDate,
     themeColor,
     themeTint,
     onChange,
@@ -523,6 +527,7 @@ function DatePicker({
     value: string;
     today: string;
     yesterday: string;
+    maxDate: string;
     themeColor: string;
     themeTint: string;
     onChange: (d: string) => void;
@@ -558,6 +563,7 @@ function DatePicker({
                 <input
                     type="date"
                     value={value}
+                    max={maxDate}
                     onChange={(e) => onChange(e.target.value)}
                     className="h-14 w-full rounded-xl border-2 border-gray-200 bg-white px-4 pr-12 text-base font-medium text-gray-900 focus:outline-none focus:border-gray-900 transition-colors"
                 />

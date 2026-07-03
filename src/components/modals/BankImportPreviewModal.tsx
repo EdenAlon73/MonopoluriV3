@@ -19,6 +19,7 @@ interface BankImportPreviewModalProps {
     rows: BankRow[];
     existingTransactions: Transaction[];
     skippedInvalid: number;
+    skippedFuture: number;
     onConfirm: (rowsToImport: BankRow[]) => Promise<void>;
     importing: boolean;
 }
@@ -69,6 +70,7 @@ export function BankImportPreviewModal({
     rows,
     existingTransactions,
     skippedInvalid,
+    skippedFuture,
     onConfirm,
     importing,
 }: BankImportPreviewModalProps) {
@@ -134,7 +136,11 @@ export function BankImportPreviewModal({
         await onConfirm(toImport);
     };
 
-    const statusLine = `${editableRows.length} rows - ${matchedCount} match${matchedCount === 1 ? '' : 'es'} (${exactCount} exact) - ${skippedInvalid} invalid skipped`;
+    const skippedParts = [
+        `${skippedInvalid} invalid skipped`,
+        skippedFuture > 0 ? `${skippedFuture} future skipped` : null,
+    ].filter(Boolean);
+    const statusLine = `${editableRows.length} rows - ${matchedCount} match${matchedCount === 1 ? '' : 'es'} (${exactCount} exact) - ${skippedParts.join(' - ')}`;
     const importDisabled = importing || unresolvedCount > 0 || includedCount === 0;
     const importLabel = unresolvedCount > 0
         ? `Resolve ${unresolvedCount} match${unresolvedCount === 1 ? '' : 'es'}`

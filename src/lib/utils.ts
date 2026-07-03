@@ -2,6 +2,7 @@ import { type ClassValue, clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { Transaction } from '@/types/transactions';
 import { clampAnchorDay, generateRecurringDates, getNextRecurringDate as getNextRecurringDateForSeries } from '@/lib/recurringEngine';
+import { getCurrentMonthEndIsoDate } from '@/lib/datePolicy';
 
 export function cn(...inputs: ClassValue[]) {
     return twMerge(clsx(inputs));
@@ -29,9 +30,8 @@ export function generateRecurringInstances(
         return [];
     }
 
-    const endDate = new Date(baseTransaction.date);
-    endDate.setDate(endDate.getDate() + (weeksAhead * 7));
-    const horizon = endDate.toISOString().split('T')[0];
+    void weeksAhead;
+    const horizon = getCurrentMonthEndIsoDate();
     const anchorDay = clampAnchorDay(Number(baseTransaction.date.split('-')[2] ?? 1));
     const dates = generateRecurringDates({
         frequency: baseTransaction.frequency,

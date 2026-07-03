@@ -8,6 +8,7 @@ import { CATEGORIES } from '@/lib/constants';
 import { RecurringFrequency, RecurringTransaction } from '@/types/recurring';
 import { resolveCategoryForTransaction } from '@/lib/transactionHelpers';
 import { Transaction } from '@/types/transactions';
+import { toLocalIsoDate } from '@/lib/datePolicy';
 
 type RecurringFormInput = {
     name: string;
@@ -43,7 +44,7 @@ export function RecurringTransactionModal({
     onSave,
     initialRecurring,
 }: RecurringTransactionModalProps) {
-    const today = useMemo(() => new Date().toISOString().split('T')[0], []);
+    const today = useMemo(() => toLocalIsoDate(), []);
     const [submitting, setSubmitting] = useState(false);
     const [form, setForm] = useState(() => {
         const type = initialRecurring?.type ?? 'expense';

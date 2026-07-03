@@ -1,16 +1,17 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import { Card, CardContent, CardHeader } from "@/components/ui/Card";
 import { cn } from "@/lib/utils";
 import { useTransactions } from "@/hooks/useTransactions";
-import { ChevronUp, ChevronDown } from "lucide-react";
+import { ChevronUp, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { Transaction } from "@/types/transactions";
 import { EditTransactionModal } from "@/components/modals/EditTransactionModal";
 import { resolveCategoryForTransaction } from "@/lib/transactionHelpers";
 import { getCategoryColor, getCategoryIcon } from "@/lib/categoryIcons";
 import { TransactionCardMobile } from "@/components/transactions/TransactionCardMobile";
 import { useRouter } from "next/navigation";
+import { buildVisibleMonthOptions, getCurrentMonthKey, monthKeyToLabel, toLocalIsoDate, type MonthOption } from "@/lib/datePolicy";
 
 type SortField = 'date' | 'name' | 'categoryName' | 'ownerType' | 'amount';
 type SortDirection = 'asc' | 'desc';
@@ -34,23 +35,167 @@ function getCreatedAtSeconds(value: unknown): number {
     return 0;
 }
 
+const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function monthKey(year: number, monthIndex: number): string {
+    return `${year}-${String(monthIndex + 1).padStart(2, '0')}`;
+}
+
+function yearFromMonthKey(value: string): number {
+    return Number(value.slice(0, 4));
+}
+
+function monthIndexFromMonthKey(value: string): number {
+    return Number(value.slice(5, 7)) - 1;
+}
+
+type MonthTimelineProps = {
+    monthOptions: MonthOption[];
+    currentMonthKey: string;
+    selectedMonthKey: string;
+    selectedTransactionCount: number;
+    viewedYear: number;
+    onViewedYearChange: (year: number) => void;
+    onSelectMonth: (monthKey: string) => void;
+};
+
+function MonthTimeline({
+    monthOptions,
+    currentMonthKey,
+    selectedMonthKey,
+    selectedTransactionCount,
+    viewedYear,
+    onViewedYearChange,
+    onSelectMonth,
+}: MonthTimelineProps) {
+    const currentYear = yearFromMonthKey(currentMonthKey);
+    const currentMonthIndex = monthIndexFromMonthKey(currentMonthKey);
+    const optionByValue = useMemo(() => new Map(monthOptions.map((option) => [option.value, option])), [monthOptions]);
+    const availableYears = useMemo(() => {
+        const years = new Set<number>([currentYear]);
+        for (const option of monthOptions) {
+            years.add(yearFromMonthKey(option.value));
+        }
+        return Array.from(years).sort((a, b) => a - b);
+    }, [currentYear, monthOptions]);
+    const effectiveViewedYear = availableYears.includes(viewedYear) ? viewedYear : currentYear;
+    const viewedYearIndex = availableYears.indexOf(effectiveViewedYear);
+    const previousYear = viewedYearIndex > 0 ? availableYears[viewedYearIndex - 1] : null;
+    const nextYear = viewedYearIndex >= 0 && viewedYearIndex < availableYears.length - 1
+        ? availableYears[viewedYearIndex + 1]
+        : null;
+
+    const monthsForYear = useMemo(() => {
+        if (effectiveViewedYear === currentYear) {
+            return Array.from({ length: currentMonthIndex + 1 }, (_, monthIndex) => monthKey(effectiveViewedYear, monthIndex));
+        }
+
+        return monthOptions
+            .map((option) => option.value)
+            .filter((value) => yearFromMonthKey(value) === effectiveViewedYear)
+            .sort();
+    }, [currentMonthIndex, currentYear, effectiveViewedYear, monthOptions]);
+
+    const selectedLabel = monthKeyToLabel(selectedMonthKey);
+
+    return (
+        <section className="rounded-xl border border-gray-200 bg-white px-3 py-3 sm:px-4 shadow-sm">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <div className="flex items-center justify-between gap-3">
+                    <div>
+                        <p className="text-xs font-medium uppercase tracking-wide text-gray-400">Viewing</p>
+                        <div className="flex items-baseline gap-2">
+                            <span className="text-lg font-semibold text-gray-900">{selectedLabel}</span>
+                            <span className="text-xs text-gray-500">
+                                {selectedTransactionCount} transaction{selectedTransactionCount === 1 ? '' : 's'}
+                            </span>
+                        </div>
+                    </div>
+
+                    <div className="flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 p-1">
+                        <button
+                            type="button"
+                            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-white disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent"
+                            onClick={() => previousYear !== null && onViewedYearChange(previousYear)}
+                            disabled={previousYear === null}
+                            aria-label="Previous year"
+                        >
+                            <ChevronLeft size={16} />
+                        </button>
+                        <span className="min-w-14 text-center text-sm font-semibold text-gray-800">{effectiveViewedYear}</span>
+                        <button
+                            type="button"
+                            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-white disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent"
+                            onClick={() => nextYear !== null && onViewedYearChange(nextYear)}
+                            disabled={nextYear === null}
+                            aria-label="Next year"
+                        >
+                            <ChevronRight size={16} />
+                        </button>
+                    </div>
+                </div>
+
+                <div className="overflow-x-auto pb-1 lg:pb-0">
+                    <div className="flex min-w-max items-center gap-1.5 whitespace-nowrap">
+                        {monthsForYear.map((value) => {
+                            const option = optionByValue.get(value);
+                            const isCurrent = value === currentMonthKey;
+                            const isSelected = value === selectedMonthKey;
+                            const enabled = Boolean(option && (option.count > 0 || isCurrent));
+                            const label = MONTH_LABELS[monthIndexFromMonthKey(value)] ?? value.slice(5, 7);
+
+                            return (
+                                <button
+                                    key={value}
+                                    type="button"
+                                    className={cn(
+                                        "relative h-9 min-w-14 rounded-lg px-3 text-sm font-medium transition-colors",
+                                        isSelected
+                                            ? "bg-[#0073ea] text-white shadow-sm"
+                                            : enabled
+                                                ? "text-gray-700 hover:bg-gray-100"
+                                                : "cursor-not-allowed text-gray-300",
+                                        isCurrent && !isSelected && "ring-1 ring-[#0073ea]/35 text-[#0073ea]"
+                                    )}
+                                    disabled={!enabled}
+                                    onClick={() => {
+                                        if (!enabled) return;
+                                        onSelectMonth(value);
+                                    }}
+                                    aria-pressed={isSelected}
+                                >
+                                    {label}
+                                    {isCurrent && !isSelected && (
+                                        <span className="absolute left-1/2 top-1 -translate-x-1/2 h-1 w-1 rounded-full bg-[#0073ea]" />
+                                    )}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+            </div>
+        </section>
+    );
+}
+
 export default function TransactionsPage() {
     const router = useRouter();
     const { transactions, loading, updateTransaction, deleteTransaction } = useTransactions();
     const today = useMemo(() => new Date(), []);
+    const currentMonthKey = useMemo(() => getCurrentMonthKey(today), [today]);
     
-    const [selectedMonth, setSelectedMonth] = useState(today.getMonth());
-    const [selectedYear, setSelectedYear] = useState(today.getFullYear());
+    const [selectedMonthKey, setSelectedMonthKey] = useState(currentMonthKey);
+    const [viewedYear, setViewedYear] = useState(yearFromMonthKey(currentMonthKey));
     const [sortField, setSortField] = useState<SortField>('date');
     const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
     const [editingTx, setEditingTx] = useState<Transaction | null>(null);
 
-    const getResolvedCategory = (tx: Transaction) => resolveCategoryForTransaction({
+    const getResolvedCategory = useCallback((tx: Transaction) => resolveCategoryForTransaction({
         type: tx.type,
         categoryId: tx.categoryId,
         categoryName: tx.categoryName,
-    });
-    const getCategoryLabel = (tx: Transaction) => getResolvedCategory(tx).name;
+    }), []);
+    const getCategoryLabel = useCallback((tx: Transaction) => getResolvedCategory(tx).name, [getResolvedCategory]);
 
     const handleDelete = (tx: Transaction) => {
         const confirmDelete = window.confirm(
@@ -65,20 +210,25 @@ export default function TransactionsPage() {
         router.push(`/recurring?edit=${recurrenceId}`);
 
     // Filter transactions up to current date only (for balance calculation)
-    const currentDateStr = today.toISOString().split('T')[0];
+    const currentDateStr = toLocalIsoDate(today);
     const pastTransactions = transactions.filter(t => t.date <= currentDateStr);
     
     const totalIncome = pastTransactions.filter(t => t.type === 'income').reduce((acc, t) => acc + t.amount, 0);
     const totalExpense = pastTransactions.filter(t => t.type === 'expense').reduce((acc, t) => acc + t.amount, 0);
     const net = totalIncome - totalExpense;
+
+    const monthOptions = useMemo(() => {
+        return buildVisibleMonthOptions(transactions.map((tx) => tx.date), today);
+    }, [transactions, today]);
+
+    const effectiveSelectedMonthKey = monthOptions.some((option) => option.value === selectedMonthKey)
+        ? selectedMonthKey
+        : currentMonthKey;
     
     // Filter by selected month
     const filteredTransactions = useMemo(() => {
-        return transactions.filter(t => {
-            const txDate = new Date(t.date);
-            return txDate.getMonth() === selectedMonth && txDate.getFullYear() === selectedYear;
-        });
-    }, [transactions, selectedMonth, selectedYear]);
+        return transactions.filter(t => t.date.startsWith(`${effectiveSelectedMonthKey}-`));
+    }, [effectiveSelectedMonthKey, transactions]);
     
     // Sort transactions
     const sortedTransactions = useMemo(() => {
@@ -108,7 +258,7 @@ export default function TransactionsPage() {
             if (aVal > bVal) return sortDirection === 'asc' ? 1 : -1;
             return 0;
         });
-    }, [filteredTransactions, sortField, sortDirection]);
+    }, [filteredTransactions, getCategoryLabel, sortField, sortDirection]);
     
     const handleSort = (field: SortField) => {
         if (sortField === field) {
@@ -197,20 +347,6 @@ export default function TransactionsPage() {
         return dateLabel.toUpperCase();
     };
     
-    // Generate month options (last 12 months + next 12 months)
-    const monthOptions = useMemo(() => {
-        const options = [];
-        for (let i = -12; i <= 12; i++) {
-            const date = new Date(today.getFullYear(), today.getMonth() + i, 1);
-            options.push({
-                month: date.getMonth(),
-                year: date.getFullYear(),
-                label: date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
-            });
-        }
-        return options;
-    }, [today]);
-
     if (loading) return <div>Loading transactions...</div>;
 
     return (
@@ -219,28 +355,18 @@ export default function TransactionsPage() {
                 <h2 className="text-3xl font-bold text-[#323338]">Transactions</h2>
             </div>
             
-            {/* Month Selector */}
-            <div className="flex items-center gap-4">
-                <label className="text-sm font-medium text-gray-700">Viewing:</label>
-                <select
-                    className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    value={`${selectedYear}-${selectedMonth}`}
-                    onChange={(e) => {
-                        const [year, month] = e.target.value.split('-').map(Number);
-                        setSelectedYear(year);
-                        setSelectedMonth(month);
-                    }}
-                >
-                    {monthOptions.map(opt => (
-                        <option key={`${opt.year}-${opt.month}`} value={`${opt.year}-${opt.month}`}>
-                            {opt.label}
-                        </option>
-                    ))}
-                </select>
-                <span className="text-sm text-gray-500">
-                    ({sortedTransactions.length} transaction{sortedTransactions.length !== 1 ? 's' : ''})
-                </span>
-            </div>
+            <MonthTimeline
+                monthOptions={monthOptions}
+                currentMonthKey={currentMonthKey}
+                selectedMonthKey={effectiveSelectedMonthKey}
+                selectedTransactionCount={sortedTransactions.length}
+                viewedYear={viewedYear}
+                onViewedYearChange={setViewedYear}
+                onSelectMonth={(value) => {
+                    setSelectedMonthKey(value);
+                    setViewedYear(yearFromMonthKey(value));
+                }}
+            />
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <Card>
