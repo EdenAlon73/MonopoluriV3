@@ -129,3 +129,11 @@ export function parseAmount(rawAmount: string): ParsedAmount | null {
 export function dateAmountSignature(date: string, amount: number): string {
     return `${date}::${Math.round(amount * 100)}`;
 }
+
+export function escapeCsvValue(value: string | number): string {
+    const text = String(value ?? '');
+    if (/[",\n]/.test(text)) {
+        return `"${text.replace(/"/g, '""')}"`;
+    }
+    return text;
+}
