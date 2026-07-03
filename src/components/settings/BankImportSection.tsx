@@ -148,8 +148,8 @@ export function BankImportSection({ transactions }: BankImportSectionProps) {
     return (
         <div className="space-y-3">
             <div>
-                <h4 className="text-sm font-semibold text-gray-900">Import from bank</h4>
-                <p className="text-xs text-gray-500">
+                <h4 className="text-sm font-semibold text-ink">Import from bank</h4>
+                <p className="text-xs text-ink-secondary">
                     Upload the CSV straight from your bank app — categories and type are inferred automatically. All rows import as <strong>Shared</strong>.
                 </p>
             </div>
@@ -165,9 +165,10 @@ export function BankImportSection({ transactions }: BankImportSectionProps) {
                 variant="secondary"
                 className="w-full"
                 onClick={handleOpenBankPreview}
-                disabled={openingBankPreview || !bankImportFile}
+                loading={openingBankPreview}
+                disabled={!bankImportFile}
             >
-                <Upload size={16} className="mr-2" />
+                {!openingBankPreview && <Upload size={16} className="mr-2" />}
                 {openingBankPreview ? 'Parsing…' : 'Review bank CSV'}
             </Button>
 

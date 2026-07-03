@@ -3,7 +3,10 @@
 import React, { useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { cn } from '@/lib/utils';
+import { Field } from '@/components/ui/Field';
+import { Input } from '@/components/ui/Input';
+import { Select } from '@/components/ui/Select';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Transaction } from '@/types/transactions';
 import { useUser } from '@/contexts/UserContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -121,39 +124,26 @@ export function ExportSection({ transactions, loading }: ExportSectionProps) {
     return (
         <div className="space-y-3">
             <div>
-                <h4 className="text-sm font-semibold text-gray-900">Export</h4>
-                <p className="text-xs text-gray-500">Download a CSV with Date, Name, Category, Owner, and Amount.</p>
+                <h4 className="text-sm font-semibold text-ink">Export</h4>
+                <p className="text-xs text-ink-secondary">Download a CSV with Date, Name, Category, Owner, and Amount.</p>
             </div>
 
-            <div className="space-y-2">
-                <p className="text-xs font-medium text-gray-600">Range Type</p>
-                <div className="grid grid-cols-2 gap-2">
-                    {(['month', 'range'] as const).map((mode) => (
-                        <button
-                            key={mode}
-                            type="button"
-                            onClick={() => setExportMode(mode)}
-                            className={cn(
-                                "h-9 rounded-md border text-sm font-medium transition-colors",
-                                exportMode === mode
-                                    ? "border-[#0073ea] bg-[#e6f0ff] text-[#0073ea]"
-                                    : "border-gray-300 hover:bg-gray-50"
-                            )}
-                        >
-                            {mode === 'month' ? 'Month' : 'Date Range'}
-                        </button>
-                    ))}
-                </div>
-            </div>
+            <SegmentedControl
+                aria-label="Export range type"
+                options={[
+                    { value: 'month', label: 'Month' },
+                    { value: 'range', label: 'Date Range' },
+                ]}
+                value={exportMode}
+                onChange={setExportMode}
+            />
 
             {loading ? (
-                <div className="text-sm text-gray-500">Loading data…</div>
+                <div className="text-sm text-ink-secondary">Loading data…</div>
             ) : exportMode === 'month' ? (
-                <div className="space-y-2">
-                    <label htmlFor="export-month" className="text-xs font-medium text-gray-600">Month</label>
-                    <select
+                <Field label="Month" htmlFor="export-month">
+                    <Select
                         id="export-month"
-                        className="w-full h-10 rounded-md border border-gray-300 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#0073ea]"
                         value={effectiveExportMonth}
                         onChange={(e) => setSelectedExportMonth(e.target.value)}
                         disabled={exportMonthOptions.length === 0}
@@ -163,33 +153,29 @@ export function ExportSection({ transactions, loading }: ExportSectionProps) {
                                 {option.label} ({option.count})
                             </option>
                         ))}
-                    </select>
-                </div>
+                    </Select>
+                </Field>
             ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="space-y-2">
-                        <label htmlFor="export-range-start" className="text-xs font-medium text-gray-600">Start Date</label>
-                        <input
+                    <Field label="Start Date" htmlFor="export-range-start">
+                        <Input
                             id="export-range-start"
                             type="date"
-                            className="w-full h-10 rounded-md border border-gray-300 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#0073ea]"
                             value={rangeStartDate}
                             onChange={(e) => setRangeStartDate(e.target.value)}
                             max={rangeEndDate ? minIsoDate(rangeEndDate, currentMonthEndISO) : currentMonthEndISO}
                         />
-                    </div>
-                    <div className="space-y-2">
-                        <label htmlFor="export-range-end" className="text-xs font-medium text-gray-600">End Date</label>
-                        <input
+                    </Field>
+                    <Field label="End Date" htmlFor="export-range-end">
+                        <Input
                             id="export-range-end"
                             type="date"
-                            className="w-full h-10 rounded-md border border-gray-300 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#0073ea]"
                             value={rangeEndDate}
                             onChange={(e) => setRangeEndDate(e.target.value)}
                             min={rangeStartDate || undefined}
                             max={currentMonthEndISO}
                         />
-                    </div>
+                    </Field>
                 </div>
             )}
 

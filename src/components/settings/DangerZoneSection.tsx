@@ -2,7 +2,10 @@
 
 import React, { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
-import { cn } from '@/lib/utils';
+import { Field } from '@/components/ui/Field';
+import { Input } from '@/components/ui/Input';
+import { Select } from '@/components/ui/Select';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Transaction } from '@/types/transactions';
 import { useUser } from '@/contexts/UserContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -174,39 +177,28 @@ export function DangerZoneSection({ transactions }: DangerZoneSectionProps) {
             : 'Delete selected range';
 
     return (
-        <div className="space-y-3">
+        <div className="space-y-3 rounded-card border border-danger-500/20 bg-danger-50/40 p-4">
             <div>
-                <h4 className="text-sm font-semibold text-red-700">Danger Zone</h4>
-                <p className="text-xs text-gray-500">Delete all data or only transactions from a selected month/date range.</p>
+                <h4 className="text-sm font-semibold text-danger-700">Danger Zone</h4>
+                <p className="text-xs text-ink-secondary">Delete all data or only transactions from a selected month/date range.</p>
             </div>
 
-            <div className="space-y-2">
-                <p className="text-xs font-medium text-gray-600">Delete Mode</p>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    {DELETE_MODES.map((mode) => (
-                        <button
-                            key={mode.value}
-                            type="button"
-                            onClick={() => setDeleteMode(mode.value)}
-                            className={cn(
-                                "h-9 rounded-md border text-sm font-medium transition-colors",
-                                deleteMode === mode.value
-                                    ? "border-[#0073ea] bg-[#e6f0ff] text-[#0073ea]"
-                                    : "border-gray-300 hover:bg-gray-50"
-                            )}
-                        >
-                            {mode.label}
-                        </button>
-                    ))}
-                </div>
-            </div>
+            <SegmentedControl
+                aria-label="Delete mode"
+                options={DELETE_MODES}
+                value={deleteMode}
+                onChange={setDeleteMode}
+                className="bg-white/70"
+            />
 
             {deleteMode === 'month' && (
-                <div className="space-y-2">
-                    <label htmlFor="delete-month" className="text-xs font-medium text-gray-600">Month</label>
-                    <select
+                <Field
+                    label="Month"
+                    htmlFor="delete-month"
+                    hint={transactionMonthOptions.length === 0 ? 'No transaction months available to delete.' : undefined}
+                >
+                    <Select
                         id="delete-month"
-                        className="w-full h-10 rounded-md border border-gray-300 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#0073ea]"
                         value={effectiveDeleteMonth}
                         onChange={(e) => setSelectedDeleteMonth(e.target.value)}
                         disabled={transactionMonthOptions.length === 0}
@@ -216,60 +208,54 @@ export function DangerZoneSection({ transactions }: DangerZoneSectionProps) {
                                 {option.label} ({option.count})
                             </option>
                         ))}
-                    </select>
-                    {transactionMonthOptions.length === 0 && (
-                        <p className="text-xs text-gray-500">No transaction months available to delete.</p>
-                    )}
-                </div>
+                    </Select>
+                </Field>
             )}
 
             {deleteMode === 'range' && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="space-y-2">
-                        <label htmlFor="delete-range-start" className="text-xs font-medium text-gray-600">Start Date</label>
-                        <input
+                    <Field label="Start Date" htmlFor="delete-range-start">
+                        <Input
                             id="delete-range-start"
                             type="date"
-                            className="w-full h-10 rounded-md border border-gray-300 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#0073ea]"
                             value={deleteRangeStart}
                             onChange={(e) => setDeleteRangeStart(e.target.value)}
                             max={deleteRangeEnd ? minIsoDate(deleteRangeEnd, currentMonthEndISO) : currentMonthEndISO}
                         />
-                    </div>
-                    <div className="space-y-2">
-                        <label htmlFor="delete-range-end" className="text-xs font-medium text-gray-600">End Date</label>
-                        <input
+                    </Field>
+                    <Field label="End Date" htmlFor="delete-range-end">
+                        <Input
                             id="delete-range-end"
                             type="date"
-                            className="w-full h-10 rounded-md border border-gray-300 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#0073ea]"
                             value={deleteRangeEnd}
                             onChange={(e) => setDeleteRangeEnd(e.target.value)}
                             min={deleteRangeStart || undefined}
                             max={currentMonthEndISO}
                         />
-                    </div>
+                    </Field>
                 </div>
             )}
 
             {deleteMode === 'all' ? (
-                <label className="flex items-center gap-2 text-sm text-gray-700">
+                <label className="flex min-h-11 items-center gap-2 text-sm text-ink">
                     <input
                         type="checkbox"
                         checked={includeGoals}
                         onChange={(e) => setIncludeGoals(e.target.checked)}
-                        className="h-4 w-4 accent-[#0073ea]"
+                        className="h-4 w-4 accent-brand-500"
                     />
                     Also delete goals
                 </label>
             ) : (
-                <p className="text-xs text-gray-500">Goal deletion is only available in All Data mode.</p>
+                <p className="text-xs text-ink-secondary">Goal deletion is only available in All Data mode.</p>
             )}
 
             <Button
                 variant="danger"
                 className="w-full"
                 onClick={handleDeleteData}
-                disabled={deleting || !currentUser || isDeleteSelectionInvalid}
+                loading={deleting}
+                disabled={!currentUser || isDeleteSelectionInvalid}
             >
                 {deleting ? 'Deleting…' : deleteActionLabel}
             </Button>

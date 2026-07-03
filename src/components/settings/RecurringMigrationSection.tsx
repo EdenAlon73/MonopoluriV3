@@ -2,6 +2,8 @@
 
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { Field } from '@/components/ui/Field';
+import { Input } from '@/components/ui/Input';
 import { useUser } from '@/contexts/UserContext';
 import { useToast } from '@/contexts/ToastContext';
 import { isEdenAccount } from '@/lib/owners';
@@ -65,27 +67,28 @@ export function RecurringMigrationSection() {
     return (
         <div className="space-y-3">
             <div>
-                <h4 className="text-sm font-semibold text-gray-900">Recurring Migration</h4>
-                <p className="text-xs text-gray-500">
+                <h4 className="text-sm font-semibold text-ink">Recurring Migration</h4>
+                <p className="text-xs text-ink-secondary">
                     Convert legacy frequency-based recurring transactions into the new recurring manager format.
                 </p>
             </div>
 
             {!canRunRecurringMigration ? (
-                <p className="text-xs text-gray-500">Only an admin account can run this migration.</p>
+                <p className="text-xs text-ink-secondary">Only an admin account can run this migration.</p>
             ) : (
                 <>
                     <Button
                         variant="secondary"
                         className="w-full"
                         onClick={handlePreviewRecurringMigration}
-                        disabled={migrationPreviewLoading || migrationRunning}
+                        loading={migrationPreviewLoading}
+                        disabled={migrationRunning}
                     >
                         {migrationPreviewLoading ? 'Generating preview…' : 'Preview migration'}
                     </Button>
 
                     {migrationPreview && (
-                        <div className="rounded-md border border-gray-200 bg-gray-50 p-3 text-xs text-gray-700 space-y-1">
+                        <div className="rounded-control border border-border bg-surface-subtle p-3 text-xs text-ink-secondary space-y-1">
                             <p>Legacy recurring series: {migrationPreview.legacyRootSeriesCount}</p>
                             <p>Legacy occurrences linked to series: {migrationPreview.legacyOccurrenceCount}</p>
                             <p>Existing migrated series: {migrationPreview.existingRecurringSeriesCount}</p>
@@ -94,23 +97,22 @@ export function RecurringMigrationSection() {
                         </div>
                     )}
 
-                    <div className="space-y-2">
-                        <label htmlFor="migration-confirm" className="text-xs font-medium text-gray-600">Type MIGRATE RECURRING to confirm</label>
-                        <input
+                    <Field label="Type MIGRATE RECURRING to confirm" htmlFor="migration-confirm">
+                        <Input
                             id="migration-confirm"
                             type="text"
                             value={migrationConfirmText}
                             onChange={(e) => setMigrationConfirmText(e.target.value)}
                             placeholder="MIGRATE RECURRING"
-                            className="w-full h-10 rounded-md border border-gray-300 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#0073ea]"
                         />
-                    </div>
+                    </Field>
 
                     <Button
                         variant="danger"
                         className="w-full"
                         onClick={handleRunRecurringMigration}
-                        disabled={migrationRunning || migrationPreviewLoading}
+                        loading={migrationRunning}
+                        disabled={migrationPreviewLoading}
                     >
                         {migrationRunning ? 'Running migration…' : 'Run recurring migration'}
                     </Button>

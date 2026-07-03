@@ -227,8 +227,8 @@ export function ImportSection({ transactions }: ImportSectionProps) {
     return (
         <div className="space-y-3">
             <div>
-                <h4 className="text-sm font-semibold text-gray-900">Import</h4>
-                <p className="text-xs text-gray-500">Upload CSV with columns: Date, Name, Category, Owner, Amount.</p>
+                <h4 className="text-sm font-semibold text-ink">Import</h4>
+                <p className="text-xs text-ink-secondary">Upload CSV with columns: Date, Name, Category, Owner, Amount.</p>
             </div>
             <input
                 key={importInputKey}
@@ -238,12 +238,12 @@ export function ImportSection({ transactions }: ImportSectionProps) {
                 aria-label="Choose CSV file to import"
                 className="w-full text-sm text-ink-secondary rounded-control border border-border bg-white p-2 file:mr-3 file:rounded-md file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-brand-600 file:text-sm file:font-medium"
             />
-            <label className="flex items-center gap-2 text-sm text-gray-700">
+            <label className="flex min-h-11 items-center gap-2 text-sm text-ink">
                 <input
                     type="checkbox"
                     checked={skipDuplicateImports}
                     onChange={(e) => setSkipDuplicateImports(e.target.checked)}
-                    className="h-4 w-4 accent-[#0073ea]"
+                    className="h-4 w-4 accent-brand-500"
                 />
                 Skip existing entries (same date and amount)
             </label>
@@ -251,9 +251,10 @@ export function ImportSection({ transactions }: ImportSectionProps) {
                 variant="secondary"
                 className="w-full"
                 onClick={handleImportCsv}
-                disabled={importing || !importFile}
+                loading={importing}
+                disabled={!importFile}
             >
-                <Upload size={16} className="mr-2" />
+                {!importing && <Upload size={16} className="mr-2" />}
                 {importing ? 'Importing…' : 'Import CSV'}
             </Button>
         </div>

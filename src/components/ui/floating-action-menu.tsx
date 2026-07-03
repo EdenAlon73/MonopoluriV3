@@ -45,8 +45,7 @@ const FloatingActionMenu = ({ options, className }: FloatingActionMenuProps) => 
             <div className={cn("fixed bottom-24 sm:bottom-8 right-4 sm:right-6 z-40", className)}>
                 <Button
                     onClick={toggleMenu}
-                    className="w-16 h-16 sm:w-14 sm:h-14 rounded-full bg-[#0073ea] hover:bg-[#0060c4] text-white shadow-[0_12px_24px_rgba(0,115,234,0.35)]"
-                    style={{ borderBottomWidth: 4, borderColor: "#005bb8" }}
+                    className="w-16 h-16 sm:w-14 sm:h-14 rounded-full bg-brand-500 hover:bg-brand-600 text-white shadow-fab"
                     aria-label={isOpen ? "Close quick actions" : "Open quick actions"}
                     aria-expanded={isOpen}
                 >
@@ -84,10 +83,10 @@ const FloatingActionMenu = ({ options, className }: FloatingActionMenuProps) => 
                                     >
                                         <Button
                                             onClick={() => handleOptionClick(option.onClick)}
-                                            className="flex items-center gap-2 bg-white text-gray-900 hover:bg-gray-50 shadow-[0_10px_24px_rgba(0,0,0,0.15)] border border-gray-100 rounded-full px-5 py-2.5 text-sm sm:text-base font-semibold"
+                                            className="flex items-center gap-2 bg-white text-ink hover:bg-surface-subtle shadow-raised border border-border rounded-full px-5 py-2.5 text-sm sm:text-base font-semibold"
                                         >
                                             {option.Icon && (
-                                                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0073ea] text-white">
+                                                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-500 text-white">
                                                     {option.Icon}
                                                 </span>
                                             )}

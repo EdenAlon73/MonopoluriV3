@@ -30,7 +30,9 @@ function ProfileMenu({ currentUser, onLogout }: { currentUser: User; onLogout: (
         <div className="relative">
             <button
                 onClick={() => setOpen(!open)}
-                className="flex items-center justify-center sm:justify-start gap-0 sm:gap-2 bg-white border border-[#e3e6f0] rounded-full px-2 sm:pl-1 sm:pr-3 py-1 shadow-sm hover:shadow transition min-h-[42px]"
+                className="flex items-center justify-center sm:justify-start gap-0 sm:gap-2 bg-white border border-border rounded-full px-2 sm:pl-1 sm:pr-3 py-1 shadow-card hover:shadow-raised transition min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
+                aria-label="Account menu"
+                aria-expanded={open}
             >
                 {currentUser.photoURL ? (
                     <Image
@@ -49,13 +51,13 @@ function ProfileMenu({ currentUser, onLogout }: { currentUser: User; onLogout: (
                 <span className="text-sm font-medium truncate max-w-[80px] hidden sm:inline">{currentUser.name.split(' ')[0]}</span>
             </button>
             {open && (
-                <div className="absolute right-0 mt-2 bg-white border border-[#e3e6f0] rounded-lg shadow-lg py-2 w-36 z-50">
+                <div className="absolute right-0 mt-2 bg-white border border-border rounded-control shadow-raised py-1.5 w-36 z-50">
                     <button
                         onClick={() => {
                             setOpen(false);
                             onLogout();
                         }}
-                        className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50"
+                        className="w-full text-left px-3 py-2.5 text-sm hover:bg-surface-subtle focus-visible:outline-none focus-visible:bg-surface-subtle"
                     >
                         Sign Out
                     </button>
@@ -125,7 +127,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
     if (isAuthPage) {
         return (
-            <div className="min-h-screen bg-[#f5f6f8] text-[#323338] flex flex-col">
+            <div className="min-h-screen bg-surface-subtle text-ink flex flex-col">
                 <main className="flex-1 flex items-center justify-center px-4 py-10">
                     {children}
                 </main>
@@ -135,13 +137,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
     return (
         <>
-            <div className="min-h-screen bg-[#f5f6f8] text-[#323338] flex flex-col">
-                <header className="flex items-center justify-between px-6 py-4 sticky top-0 z-20 bg-[#f5f6f8]/80 backdrop-blur">
+            <div className="min-h-screen bg-surface-subtle text-ink flex flex-col">
+                <header className="flex items-center justify-between px-6 pb-4 pt-[max(1rem,env(safe-area-inset-top))] sticky top-0 z-20 bg-surface-subtle/80 backdrop-blur">
                     <div
                         className="flex items-center gap-2 cursor-pointer select-none"
                         onClick={() => router.push('/transactions')}
                     >
-                        <span className="text-xl font-bold font-sans">Monopoluri<span className="text-[#0073ea]">V3</span></span>
+                        <span className="text-xl font-bold font-sans">Monopoluri<span className="text-brand-500">V3</span></span>
                     </div>
                     <div className="flex items-center gap-3">
                         {currentUser ? (
