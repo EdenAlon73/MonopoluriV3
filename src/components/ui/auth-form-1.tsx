@@ -75,7 +75,7 @@ export function AuthForm() {
 
     return (
         <div className="w-full max-w-xl">
-            <Card className="border border-[#e3e6f0] bg-white shadow-lg rounded-3xl">
+            <Card className="border border-border bg-white shadow-raised rounded-3xl">
                 <CardContent className="p-8 space-y-8 text-center">
                     <div className="flex justify-center">
                         <div className="h-44 w-44 sm:h-56 sm:w-56">
@@ -99,7 +99,7 @@ export function AuthForm() {
                         >
                             {currentUser ? `Welcome back, ${firstName}!` : "Sign in to continue"}
                         </motion.h2>
-                        <p className="text-sm text-gray-600">
+                        <p className="text-sm text-ink-secondary">
                             Connect with Google to view transactions, goals, and insights. Your data stays private to your account.
                         </p>
                     </div>
@@ -112,9 +112,9 @@ export function AuthForm() {
 
                     {currentUser ? (
                         <div className="space-y-3">
-                            <div className="rounded-xl border border-[#e3e6f0] bg-[#f7f9fc] px-4 py-3 flex items-center justify-between">
+                            <div className="rounded-xl border border-border bg-surface-subtle px-4 py-3 flex items-center justify-between">
                                 <div className="text-left">
-                                    <p className="text-xs text-gray-500">Signed in as</p>
+                                    <p className="text-xs text-ink-secondary">Signed in as</p>
                                     <p className="text-sm font-semibold text-[#1f2937]">{currentUser.name}</p>
                                 </div>
                                 <button

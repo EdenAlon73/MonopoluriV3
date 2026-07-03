@@ -150,7 +150,7 @@ export function BankImportPreviewModal({
             maxWidthClass="max-w-5xl"
         >
             <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-gray-600">
+                <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-ink-secondary">
                     <span>{statusLine}</span>
                     {unresolvedCount > 0 && (
                         <span className="inline-flex items-center rounded-full bg-amber-100 text-amber-800 text-xs px-2 py-1">
@@ -170,7 +170,7 @@ export function BankImportPreviewModal({
                         return (
                             <div
                                 key={row.id}
-                                className={`rounded-lg border bg-white p-3 text-sm ${muted ? 'opacity-60' : ''} ${isMatched ? 'border-amber-200' : 'border-gray-200'}`}
+                                className={`rounded-lg border bg-white p-3 text-sm ${muted ? 'opacity-60' : ''} ${isMatched ? 'border-amber-200' : 'border-border'}`}
                             >
                                 <div className="grid grid-cols-1 lg:grid-cols-[1fr_12rem_8rem] gap-3">
                                     <div className="min-w-0">
@@ -181,11 +181,11 @@ export function BankImportPreviewModal({
                                                     checked={row.included}
                                                     onChange={() => toggleIncluded(row.id)}
                                                     disabled={importing}
-                                                    className="h-4 w-4 accent-[#0073ea]"
+                                                    className="h-4 w-4 accent-brand-500"
                                                     aria-label={`Include ${row.name}`}
                                                 />
                                             )}
-                                            <span className="font-medium text-gray-900 truncate" title={row.name}>
+                                            <span className="font-medium text-ink truncate" title={row.name}>
                                                 {row.name}
                                             </span>
                                             {row.matchKind ? (
@@ -198,7 +198,7 @@ export function BankImportPreviewModal({
                                                 </span>
                                             )}
                                         </div>
-                                        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-500">
+                                        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-secondary">
                                             <span>{row.date}</span>
                                             <span className={row.type === 'expense' ? 'text-[#e2445c]' : 'text-[#258750]'}>
                                                 {row.type === 'expense' ? '-' : '+'}{row.amount.toFixed(2)}
@@ -216,7 +216,7 @@ export function BankImportPreviewModal({
                                             value={row.categoryId}
                                             onChange={(e) => updateCategory(row.id, e.target.value)}
                                             disabled={importing}
-                                            className="w-full border border-gray-300 rounded-md px-2 py-1 text-sm bg-white"
+                                            className="w-full border border-border rounded-md px-2 py-1 text-sm bg-white"
                                         >
                                             {selectableCategories.map((c) => (
                                                 <option key={c.id} value={c.id}>
@@ -225,7 +225,7 @@ export function BankImportPreviewModal({
                                             ))}
                                         </select>
                                         {row.categoryId !== row.suggestedCategoryId && (
-                                            <div className="text-xs text-gray-400 mt-1">
+                                            <div className="text-xs text-ink-muted mt-1">
                                                 was: {categoryNameFor(row.suggestedCategoryId)}
                                             </div>
                                         )}
@@ -264,7 +264,7 @@ export function BankImportPreviewModal({
                                         </div>
                                         <div className="space-y-2">
                                             {row.matches.map((match) => (
-                                                <div key={match.id} className="grid grid-cols-1 sm:grid-cols-[1fr_6rem_7rem_6rem] gap-1 text-xs text-gray-700">
+                                                <div key={match.id} className="grid grid-cols-1 sm:grid-cols-[1fr_6rem_7rem_6rem] gap-1 text-xs text-ink-secondary">
                                                     <span className="font-medium truncate" title={match.name}>
                                                         {match.name || 'Unnamed transaction'}
                                                     </span>
