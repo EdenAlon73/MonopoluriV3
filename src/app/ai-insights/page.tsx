@@ -104,21 +104,21 @@ export default function AIInsightsPage() {
 
     return (
         <div className="flex flex-col h-[calc(100dvh-13rem)] sm:h-[calc(100dvh-11rem)]">
-            <h2 className="text-3xl font-bold text-[#323338] mb-6">AI Insights</h2>
+            <h2 className="text-2xl sm:text-3xl font-bold text-ink mb-6">AI Insights</h2>
 
             <Card className="flex-1 flex flex-col overflow-hidden">
                 <div className="flex-1 overflow-auto p-4 space-y-4">
                     {messages.map((message, index) => (
                         <div key={index} className={`flex items-end gap-2 ${message.role === "user" ? "justify-end" : "justify-start"}`}>
                             {message.role === "assistant" && (
-                                <div className="flex-shrink-0 w-7 h-7 rounded-full bg-[#e6f0ff] text-[#0073ea] flex items-center justify-center" aria-hidden="true">
+                                <div className="flex-shrink-0 w-7 h-7 rounded-full bg-brand-50 text-brand-500 flex items-center justify-center" aria-hidden="true">
                                     <Sparkles size={14} />
                                 </div>
                             )}
                             <div
                                 className={`max-w-[80%] px-3.5 py-2.5 text-sm whitespace-pre-wrap ${message.role === "user"
-                                    ? "bg-[#0073ea] text-white rounded-2xl rounded-br-md"
-                                    : "bg-gray-100 text-gray-800 rounded-2xl rounded-bl-md"
+                                    ? "bg-brand-500 text-white rounded-2xl rounded-br-md"
+                                    : "bg-surface-inset text-ink rounded-2xl rounded-bl-md"
                                     }`}
                             >
                                 {message.content}
@@ -128,22 +128,22 @@ export default function AIInsightsPage() {
 
                     {loading && (
                         <div className="flex items-end gap-2 justify-start" role="status" aria-label="Assistant is thinking">
-                            <div className="flex-shrink-0 w-7 h-7 rounded-full bg-[#e6f0ff] text-[#0073ea] flex items-center justify-center" aria-hidden="true">
+                            <div className="flex-shrink-0 w-7 h-7 rounded-full bg-brand-50 text-brand-500 flex items-center justify-center" aria-hidden="true">
                                 <Sparkles size={14} />
                             </div>
-                            <div className="bg-gray-100 rounded-2xl rounded-bl-md px-4 py-3 flex items-center gap-1">
-                                <span className="w-1.5 h-1.5 rounded-full bg-gray-400 animate-bounce" />
-                                <span className="w-1.5 h-1.5 rounded-full bg-gray-400 animate-bounce [animation-delay:150ms]" />
-                                <span className="w-1.5 h-1.5 rounded-full bg-gray-400 animate-bounce [animation-delay:300ms]" />
+                            <div className="bg-surface-inset rounded-2xl rounded-bl-md px-4 py-3 flex items-center gap-1">
+                                <span className="w-1.5 h-1.5 rounded-full bg-ink-muted animate-bounce" />
+                                <span className="w-1.5 h-1.5 rounded-full bg-ink-muted animate-bounce [animation-delay:150ms]" />
+                                <span className="w-1.5 h-1.5 rounded-full bg-ink-muted animate-bounce [animation-delay:300ms]" />
                             </div>
                         </div>
                     )}
 
                     {error && !loading && (
                         <div className="flex justify-start">
-                            <div className="max-w-[80%] rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700 space-y-2">
+                            <div className="max-w-[80%] rounded-xl border border-danger-500/30 bg-danger-50 px-3.5 py-2.5 text-sm text-danger-700 space-y-2">
                                 <p>{error}</p>
-                                <Button variant="ghost" size="sm" onClick={retry} className="text-red-700 hover:bg-red-100 -ml-2">
+                                <Button variant="ghost" size="sm" onClick={retry} className="text-danger-700 hover:bg-danger-100 -ml-2">
                                     <RefreshCw size={14} className="mr-1.5" />
                                     Retry
                                 </Button>
@@ -158,7 +158,7 @@ export default function AIInsightsPage() {
                                     key={suggestion}
                                     type="button"
                                     onClick={() => sendMessage(suggestion)}
-                                    className="rounded-full border border-[#0073ea]/30 bg-[#e6f0ff]/60 px-3 py-1.5 text-xs font-medium text-[#0073ea] hover:bg-[#e6f0ff] transition-colors"
+                                    className="rounded-full border border-brand-500/30 bg-brand-50/60 px-3 py-1.5 text-xs font-medium text-brand-600 hover:bg-brand-50 transition-colors"
                                 >
                                     {suggestion}
                                 </button>
@@ -176,8 +176,8 @@ export default function AIInsightsPage() {
                 )}
 
                 {!currentUser && (
-                    <div className="px-4 py-3 border-t bg-gray-50 flex items-center justify-between gap-3">
-                        <p className="text-sm text-gray-600">Sign in to ask about your finances.</p>
+                    <div className="px-4 py-3 border-t border-border bg-surface-subtle flex items-center justify-between gap-3">
+                        <p className="text-sm text-ink-secondary">Sign in to ask about your finances.</p>
                         <Button size="sm" onClick={login}>Sign In</Button>
                     </div>
                 )}
