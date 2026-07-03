@@ -7,6 +7,7 @@ import { Transaction } from "@/types/transactions";
 import { resolveCategoryForTransaction } from "@/lib/transactionHelpers";
 import { APP_LOCALE, formatSignedEuro } from "@/lib/format";
 import { ownerLabel } from "@/lib/owners";
+import { Badge } from "@/components/ui/Badge";
 
 interface TransactionCardMobileProps {
     transaction: Transaction;
@@ -43,7 +44,7 @@ export function TransactionCardMobile({
     const ownerText = ownerLabel(tx.ownerId, tx.ownerType);
 
     return (
-        <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
+        <div className="bg-white border border-border rounded-card p-4 shadow-card">
             <div className="flex items-start gap-3">
                 <div
                     className="flex-shrink-0 w-10 h-10 rounded-lg flex items-center justify-center"
@@ -54,11 +55,11 @@ export function TransactionCardMobile({
 
                 <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between gap-3">
-                        <p className="font-semibold text-gray-900 break-words">{tx.name}</p>
+                        <p className="font-semibold text-ink break-words">{tx.name}</p>
                         <p
                             className={cn(
-                                "font-semibold whitespace-nowrap",
-                                isIncome ? "text-green-600" : "text-gray-900",
+                                "font-mono font-semibold tabular-nums whitespace-nowrap",
+                                isIncome ? "text-success-600" : "text-ink",
                             )}
                         >
                             {formatSignedEuro(tx.type, tx.amount)}
@@ -66,22 +67,19 @@ export function TransactionCardMobile({
                     </div>
 
                     <div className="mt-1.5 flex items-center gap-2 flex-wrap text-xs">
-                        <span
-                            className="px-2 py-0.5 rounded-md font-semibold uppercase tracking-wide"
-                            style={{ backgroundColor: `${color}1A`, color }}
-                        >
+                        <Badge color={color} className="uppercase tracking-wide px-2 py-0.5">
                             {resolved.name}
-                        </span>
+                        </Badge>
                         {!hideDate && (
                             <>
-                                <span className="text-gray-300">·</span>
-                                <span className="text-gray-500">{formatDateLabel(tx.date)}</span>
+                                <span className="text-border-strong">·</span>
+                                <span className="text-ink-secondary">{formatDateLabel(tx.date)}</span>
                             </>
                         )}
-                        <span className="text-gray-300">·</span>
-                        <span className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 font-medium">
+                        <span className="text-border-strong">·</span>
+                        <Badge variant="neutral" className="rounded-full px-2 py-0.5 font-medium">
                             {ownerText}
-                        </span>
+                        </Badge>
                     </div>
                 </div>
             </div>
@@ -90,7 +88,7 @@ export function TransactionCardMobile({
                 {tx.recurrenceId ? (
                     <button
                         type="button"
-                        className="text-xs px-3 py-1.5 rounded-md border border-gray-200 hover:bg-gray-100"
+                        className="h-10 rounded-control border border-border px-4 text-sm font-medium text-ink hover:bg-surface-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
                         onClick={() => onEditInManager(tx.recurrenceId!)}
                     >
                         Edit in Manager
@@ -98,7 +96,7 @@ export function TransactionCardMobile({
                 ) : (
                     <button
                         type="button"
-                        className="text-xs px-3 py-1.5 rounded-md border border-gray-200 hover:bg-gray-100"
+                        className="h-10 rounded-control border border-border px-4 text-sm font-medium text-ink hover:bg-surface-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
                         onClick={() => onEdit(tx)}
                     >
                         Edit
@@ -106,7 +104,7 @@ export function TransactionCardMobile({
                 )}
                 <button
                     type="button"
-                    className="text-xs px-3 py-1.5 rounded-md border border-red-200 text-red-600 hover:bg-red-50"
+                    className="h-10 rounded-control bg-danger-50 px-4 text-sm font-medium text-danger-600 hover:bg-danger-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger-500/50"
                     onClick={() => onDelete(tx)}
                 >
                     Delete

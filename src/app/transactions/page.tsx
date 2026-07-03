@@ -1,10 +1,14 @@
 "use client";
 
-import React, { useCallback, useMemo, useState } from "react";
-import { Card, CardContent, CardHeader } from "@/components/ui/Card";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Card, CardContent } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
+import { Select } from "@/components/ui/Select";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Skeleton, SkeletonListRow, SkeletonStatCard } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/utils";
 import { useTransactions } from "@/hooks/useTransactions";
-import { ChevronUp, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Receipt } from "lucide-react";
 import { Transaction } from "@/types/transactions";
 import { EditTransactionModal } from "@/components/modals/EditTransactionModal";
 import { getCreatedAtSeconds, resolveCategoryForTransaction } from "@/lib/transactionHelpers";
@@ -93,35 +97,41 @@ function MonthTimeline({
     }, [currentMonthIndex, currentYear, effectiveViewedYear, monthOptions]);
 
     const selectedLabel = monthKeyToLabel(selectedMonthKey);
+    const selectedPillRef = useRef<HTMLButtonElement>(null);
+
+    // Keep the selected month pill in view (the row scrolls horizontally).
+    useEffect(() => {
+        selectedPillRef.current?.scrollIntoView({ inline: 'center', block: 'nearest' });
+    }, [selectedMonthKey, effectiveViewedYear]);
 
     return (
-        <section className="rounded-xl border border-gray-200 bg-white px-3 py-3 sm:px-4 shadow-sm">
+        <section className="rounded-card border border-border bg-white px-3 py-3 sm:px-4 shadow-card">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex items-center justify-between gap-3">
                     <div>
-                        <p className="text-xs font-medium uppercase tracking-wide text-gray-400">Viewing</p>
+                        <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">Viewing</p>
                         <div className="flex items-baseline gap-2">
-                            <span className="text-lg font-semibold text-gray-900">{selectedLabel}</span>
-                            <span className="text-xs text-gray-500">
+                            <span className="text-lg font-semibold text-ink">{selectedLabel}</span>
+                            <span className="text-xs text-ink-secondary">
                                 {selectedTransactionCount} transaction{selectedTransactionCount === 1 ? '' : 's'}
                             </span>
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 p-1">
+                    <div className="flex items-center gap-1 rounded-control border border-border bg-surface-subtle p-1">
                         <button
                             type="button"
-                            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-white disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent"
+                            className="flex h-9 w-9 items-center justify-center rounded-md text-ink-secondary hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent"
                             onClick={() => previousYear !== null && onViewedYearChange(previousYear)}
                             disabled={previousYear === null}
                             aria-label="Previous year"
                         >
                             <ChevronLeft size={16} />
                         </button>
-                        <span className="min-w-14 text-center text-sm font-semibold text-gray-800">{effectiveViewedYear}</span>
+                        <span className="min-w-14 text-center text-sm font-semibold text-ink">{effectiveViewedYear}</span>
                         <button
                             type="button"
-                            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-white disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent"
+                            className="flex h-9 w-9 items-center justify-center rounded-md text-ink-secondary hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent"
                             onClick={() => nextYear !== null && onViewedYearChange(nextYear)}
                             disabled={nextYear === null}
                             aria-label="Next year"
@@ -131,8 +141,11 @@ function MonthTimeline({
                     </div>
                 </div>
 
-                <div className="overflow-x-auto pb-1 lg:pb-0">
-                    <div className="flex min-w-max items-center gap-1.5 whitespace-nowrap">
+                <div
+                    className="overflow-x-auto pb-1 lg:pb-0"
+                    style={{ maskImage: 'linear-gradient(to right, transparent, black 16px, black calc(100% - 16px), transparent)' }}
+                >
+                    <div className="flex min-w-max items-center gap-1.5 whitespace-nowrap px-2">
                         {monthsForYear.map((value) => {
                             const option = optionByValue.get(value);
                             const isCurrent = value === currentMonthKey;
@@ -143,15 +156,16 @@ function MonthTimeline({
                             return (
                                 <button
                                     key={value}
+                                    ref={isSelected ? selectedPillRef : undefined}
                                     type="button"
                                     className={cn(
-                                        "relative h-9 min-w-14 rounded-lg px-3 text-sm font-medium transition-colors",
+                                        "relative h-11 min-w-14 rounded-control px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50",
                                         isSelected
-                                            ? "bg-[#0073ea] text-white shadow-sm"
+                                            ? "bg-brand-500 text-white shadow-card"
                                             : enabled
-                                                ? "text-gray-700 hover:bg-gray-100"
-                                                : "cursor-not-allowed text-gray-300",
-                                        isCurrent && !isSelected && "ring-1 ring-[#0073ea]/35 text-[#0073ea]"
+                                                ? "text-ink hover:bg-surface-inset"
+                                                : "cursor-not-allowed text-ink-muted/60",
+                                        isCurrent && !isSelected && "ring-1 ring-brand-500/35 text-brand-600"
                                     )}
                                     disabled={!enabled}
                                     onClick={() => {
@@ -162,7 +176,7 @@ function MonthTimeline({
                                 >
                                     {label}
                                     {isCurrent && !isSelected && (
-                                        <span className="absolute left-1/2 top-1 -translate-x-1/2 h-1 w-1 rounded-full bg-[#0073ea]" />
+                                        <span className="absolute left-1/2 top-1.5 -translate-x-1/2 h-1 w-1 rounded-full bg-brand-500" />
                                     )}
                                 </button>
                             );
@@ -302,44 +316,40 @@ export default function TransactionsPage() {
         const Icon = getCategoryIcon(resolved.id);
         const color = getCategoryColor(resolved.id);
         return (
-            <tr key={tx.id} className="hover:bg-gray-50 transition-colors">
-                <td className="p-3 text-gray-600 whitespace-nowrap">{tx.date}</td>
+            <tr key={tx.id} className="hover:bg-surface-subtle transition-colors">
+                <td className="p-3 text-ink-secondary whitespace-nowrap">{tx.date}</td>
                 <td className="p-3 font-medium break-words">{tx.name}</td>
                 <td className="p-3">
-                    <span
-                        className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-xs font-semibold uppercase tracking-wide"
-                        style={{ backgroundColor: `${color}1A`, color }}
-                    >
-                        <Icon className="w-3.5 h-3.5" style={{ color }} />
+                    <Badge color={color} icon={<Icon className="w-3.5 h-3.5" style={{ color }} />} className="uppercase tracking-wide">
                         {resolved.name}
-                    </span>
+                    </Badge>
                 </td>
                 <td className="p-3">
-                    <span className="text-xs bg-gray-100 text-gray-700 px-2 py-1 rounded-full">
+                    <Badge variant="neutral" className="rounded-full font-medium">
                         {ownerLabel(tx.ownerId, tx.ownerType)}
-                    </span>
+                    </Badge>
                 </td>
-                <td className={cn("p-3 text-right font-medium text-sm sm:text-base whitespace-nowrap", tx.type === 'income' ? "text-green-600" : "text-gray-900")}>
+                <td className={cn("p-3 text-right font-mono font-medium tabular-nums text-sm sm:text-base whitespace-nowrap", tx.type === 'income' ? "text-success-600" : "text-ink")}>
                     {formatSignedEuro(tx.type, tx.amount)}
                 </td>
                 <td className="p-3 text-right space-x-2 whitespace-nowrap">
                     {tx.recurrenceId ? (
                         <button
-                            className="text-xs px-2 py-1 rounded-md border border-gray-200 hover:bg-gray-100"
+                            className="text-xs px-3 py-2 rounded-control border border-border hover:bg-surface-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
                             onClick={() => handleEditInManager(tx.recurrenceId!)}
                         >
                             Edit in Manager
                         </button>
                     ) : (
                         <button
-                            className="text-xs px-2 py-1 rounded-md border border-gray-200 hover:bg-gray-100"
+                            className="text-xs px-3 py-2 rounded-control border border-border hover:bg-surface-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
                             onClick={() => setEditingTx(tx)}
                         >
                             Edit
                         </button>
                     )}
                     <button
-                        className="text-xs px-2 py-1 rounded-md border border-red-200 text-red-600 hover:bg-red-50"
+                        className="text-xs px-3 py-2 rounded-control bg-danger-50 text-danger-600 hover:bg-danger-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger-500/50"
                         onClick={() => handleDelete(tx)}
                     >
                         Delete
@@ -362,12 +372,27 @@ export default function TransactionsPage() {
         return dateLabel.toUpperCase();
     };
     
-    if (loading) return <div>Loading transactions...</div>;
+    if (loading) {
+        return (
+            <div className="space-y-6">
+                <h2 className="text-2xl sm:text-3xl font-bold text-ink">Transactions</h2>
+                <Skeleton className="h-24 w-full rounded-card" />
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <SkeletonStatCard />
+                    <SkeletonStatCard />
+                    <SkeletonStatCard />
+                </div>
+                <div className="space-y-3">
+                    {Array.from({ length: 5 }, (_, i) => <SkeletonListRow key={i} />)}
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="space-y-6">
             <div className="flex items-center justify-between">
-                <h2 className="text-3xl font-bold text-[#323338]">Transactions</h2>
+                <h2 className="text-2xl sm:text-3xl font-bold text-ink">Transactions</h2>
             </div>
             
             <MonthTimeline
@@ -383,18 +408,37 @@ export default function TransactionsPage() {
                 }}
             />
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <Card>
-                    <CardHeader className="pb-2"><span className="text-sm text-gray-500">Total Expenses</span></CardHeader>
-                    <CardContent><span className="text-2xl font-bold">{formatEuro(totalExpense)}</span></CardContent>
+            {/* Mobile: one compact 3-column strip so the list stays above the fold */}
+            <Card className="md:hidden">
+                <div className="grid grid-cols-3 divide-x divide-border">
+                    <div className="px-3 py-4 text-center">
+                        <p className="text-[11px] font-medium text-ink-secondary">Expenses</p>
+                        <p className="mt-1 font-mono text-base font-bold tabular-nums text-ink">{formatEuro(totalExpense)}</p>
+                    </div>
+                    <div className="px-3 py-4 text-center">
+                        <p className="text-[11px] font-medium text-ink-secondary">Income</p>
+                        <p className="mt-1 font-mono text-base font-bold tabular-nums text-success-600">{formatEuro(totalIncome)}</p>
+                    </div>
+                    <div className="px-3 py-4 text-center">
+                        <p className="text-[11px] font-medium text-ink-secondary">Net</p>
+                        <p className="mt-1 font-mono text-base font-bold tabular-nums text-brand-600">{formatEuro(net)}</p>
+                    </div>
+                </div>
+            </Card>
+
+            {/* Desktop: three stat cards */}
+            <div className="hidden md:grid grid-cols-3 gap-6">
+                <Card className="p-5">
+                    <p className="text-sm text-ink-secondary">Total Expenses</p>
+                    <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-ink">{formatEuro(totalExpense)}</p>
                 </Card>
-                <Card>
-                    <CardHeader className="pb-2"><span className="text-sm text-gray-500">Total Income</span></CardHeader>
-                    <CardContent><span className="text-2xl font-bold text-green-600">{formatEuro(totalIncome)}</span></CardContent>
+                <Card className="p-5">
+                    <p className="text-sm text-ink-secondary">Total Income</p>
+                    <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-success-600">{formatEuro(totalIncome)}</p>
                 </Card>
-                <Card>
-                    <CardHeader className="pb-2"><span className="text-sm text-gray-500">Net Balance</span></CardHeader>
-                    <CardContent><span className="text-2xl font-bold text-[#0073ea]">{formatEuro(net)}</span></CardContent>
+                <Card className="p-5">
+                    <p className="text-sm text-ink-secondary">Net Balance</p>
+                    <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-brand-600">{formatEuro(net)}</p>
                 </Card>
             </div>
 
@@ -402,43 +446,51 @@ export default function TransactionsPage() {
                 <CardContent className="p-0">
                     <div className="overflow-x-auto">
                     <table className="w-full min-w-[780px] text-left text-sm">
-                        <thead className="bg-gray-50 text-gray-500 text-sm">
+                        <thead className="bg-surface-inset text-ink-secondary text-sm">
                             <tr>
-                                <th className="p-4 rounded-tl-xl cursor-pointer hover:bg-gray-100" onClick={() => handleSort('date')}>
-                                    <div className="flex items-center gap-1">
-                                        Date <SortIcon field="date" activeField={sortField} direction={sortDirection} />
-                                    </div>
-                                </th>
-                                <th className="p-4 cursor-pointer hover:bg-gray-100" onClick={() => handleSort('name')}>
-                                    <div className="flex items-center gap-1">
-                                        Name <SortIcon field="name" activeField={sortField} direction={sortDirection} />
-                                    </div>
-                                </th>
-                                <th className="p-4 cursor-pointer hover:bg-gray-100" onClick={() => handleSort('categoryName')}>
-                                    <div className="flex items-center gap-1">
-                                        Category <SortIcon field="categoryName" activeField={sortField} direction={sortDirection} />
-                                    </div>
-                                </th>
-                                <th className="p-4 cursor-pointer hover:bg-gray-100" onClick={() => handleSort('ownerType')}>
-                                    <div className="flex items-center gap-1">
-                                        Owner <SortIcon field="ownerType" activeField={sortField} direction={sortDirection} />
-                                    </div>
-                                </th>
-                                <th className="p-4 text-right cursor-pointer hover:bg-gray-100" onClick={() => handleSort('amount')}>
-                                    <div className="flex items-center justify-end gap-1">
-                                        Amount <SortIcon field="amount" activeField={sortField} direction={sortDirection} />
-                                    </div>
-                                </th>
-                                <th className="p-4 text-right rounded-tr-xl">Actions</th>
+                                {([
+                                    { field: 'date' as const, label: 'Date', align: 'left' },
+                                    { field: 'name' as const, label: 'Name', align: 'left' },
+                                    { field: 'categoryName' as const, label: 'Category', align: 'left' },
+                                    { field: 'ownerType' as const, label: 'Owner', align: 'left' },
+                                    { field: 'amount' as const, label: 'Amount', align: 'right' },
+                                ]).map(({ field, label, align }) => (
+                                    <th
+                                        key={field}
+                                        className={cn("p-0", align === 'right' && "text-right")}
+                                        aria-sort={sortField === field ? (sortDirection === 'asc' ? 'ascending' : 'descending') : undefined}
+                                    >
+                                        <button
+                                            type="button"
+                                            onClick={() => handleSort(field)}
+                                            className={cn(
+                                                "flex w-full items-center gap-1 p-4 font-medium hover:bg-border/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500/50",
+                                                align === 'right' && "justify-end"
+                                            )}
+                                        >
+                                            {label} <SortIcon field={field} activeField={sortField} direction={sortDirection} />
+                                        </button>
+                                    </th>
+                                ))}
+                                <th className="p-4 text-right font-medium">Actions</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-gray-100">
+                        <tbody className="divide-y divide-border/60">
                             {sortedTransactions.length === 0 ? (
-                                <tr><td colSpan={6} className="p-8 text-center text-gray-400">No transactions this month. Add one!</td></tr>
+                                <tr>
+                                    <td colSpan={6} className="p-6">
+                                        <EmptyState
+                                            icon={Receipt}
+                                            title="No transactions this month"
+                                            description="Tap the + button to add your first one."
+                                            className="border-0 bg-transparent"
+                                        />
+                                    </td>
+                                </tr>
                             ) : groupByDate ? (
                                 groupedTransactions.flatMap((group) => [
-                                    <tr key={`h-${group.date}`} className="bg-gray-50">
-                                        <td colSpan={6} className="px-4 py-2 text-xs font-semibold tracking-wider text-gray-500 uppercase">
+                                    <tr key={`h-${group.date}`} className="bg-surface-subtle">
+                                        <td colSpan={6} className="px-4 py-2 text-xs font-semibold tracking-wider text-ink-secondary uppercase">
                                             {formatDateHeader(group.date)}
                                         </td>
                                     </tr>,
@@ -456,37 +508,41 @@ export default function TransactionsPage() {
             {/* Mobile view: sort control + card list */}
             <div className="md:hidden space-y-3">
                 <div className="flex items-center gap-2">
-                    <label className="text-sm font-medium text-gray-700 whitespace-nowrap">Sort by:</label>
-                    <select
-                        className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        value={sortField}
-                        onChange={(e) => setSortField(e.target.value as SortField)}
-                    >
-                        <option value="date">Date</option>
-                        <option value="name">Name</option>
-                        <option value="categoryName">Category</option>
-                        <option value="ownerType">Owner</option>
-                        <option value="amount">Amount</option>
-                    </select>
+                    <label htmlFor="mobile-sort" className="text-sm font-medium text-ink whitespace-nowrap">Sort by:</label>
+                    <div className="flex-1">
+                        <Select
+                            id="mobile-sort"
+                            value={sortField}
+                            onChange={(e) => setSortField(e.target.value as SortField)}
+                        >
+                            <option value="date">Date</option>
+                            <option value="name">Name</option>
+                            <option value="categoryName">Category</option>
+                            <option value="ownerType">Owner</option>
+                            <option value="amount">Amount</option>
+                        </Select>
+                    </div>
                     <button
                         type="button"
-                        className="p-2 border border-gray-300 rounded-lg hover:bg-gray-100"
+                        className="flex h-11 w-11 items-center justify-center rounded-control border border-border bg-white hover:bg-surface-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
                         onClick={() => setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc')}
-                        aria-label={sortDirection === 'asc' ? 'Sort ascending' : 'Sort descending'}
+                        aria-label={sortDirection === 'asc' ? 'Sorted ascending — tap to sort descending' : 'Sorted descending — tap to sort ascending'}
                     >
                         {sortDirection === 'asc' ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
                     </button>
                 </div>
 
                 {sortedTransactions.length === 0 ? (
-                    <div className="p-8 text-center text-gray-400 bg-white border border-gray-200 rounded-xl">
-                        No transactions this month. Add one!
-                    </div>
+                    <EmptyState
+                        icon={Receipt}
+                        title="No transactions this month"
+                        description="Tap the + button to add your first one."
+                    />
                 ) : groupByDate ? (
                     <div className="space-y-5">
                         {groupedTransactions.map((group) => (
                             <div key={group.date} className="space-y-1.5">
-                                <h3 className="text-xs font-semibold tracking-wider text-gray-500 uppercase px-1">
+                                <h3 className="text-xs font-semibold tracking-wider text-ink-secondary uppercase px-1">
                                     {formatDateHeader(group.date)}
                                 </h3>
                                 {group.items.map((tx) => (
