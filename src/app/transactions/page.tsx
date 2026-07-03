@@ -14,6 +14,8 @@ import { getCategoryColor, getCategoryIcon } from "@/lib/categoryIcons";
 import { TransactionCardMobile } from "@/components/transactions/TransactionCardMobile";
 import { useRouter } from "next/navigation";
 import { buildVisibleMonthOptions, getCurrentMonthKey, monthKeyToLabel, toLocalIsoDate, type MonthOption } from "@/lib/datePolicy";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { useToast } from "@/contexts/ToastContext";
 
 type SortField = 'date' | 'name' | 'categoryName' | 'ownerType' | 'amount';
 type SortDirection = 'asc' | 'desc';
@@ -175,7 +177,12 @@ function MonthTimeline({
 export default function TransactionsPage() {
     const router = useRouter();
     const { transactions, loading, updateTransaction, deleteTransaction } = useTransactions();
-    const today = useMemo(() => new Date(), []);
+    const confirm = useConfirm();
+    const { showToast } = useToast();
+    // Derived from the ISO string so it stays referentially stable within a day
+    // but refreshes if the app is left open past midnight.
+    const todayIso = toLocalIsoDate();
+    const today = useMemo(() => new Date(todayIso + 'T00:00:00'), [todayIso]);
     const currentMonthKey = useMemo(() => getCurrentMonthKey(today), [today]);
     
     const [selectedMonthKey, setSelectedMonthKey] = useState(currentMonthKey);
@@ -191,25 +198,39 @@ export default function TransactionsPage() {
     }), []);
     const getCategoryLabel = useCallback((tx: Transaction) => getResolvedCategory(tx).name, [getResolvedCategory]);
 
-    const handleDelete = (tx: Transaction) => {
-        const confirmDelete = window.confirm(
-            tx.recurrenceId
-                ? "Delete this recurring occurrence for this month only?"
-                : "Delete this transaction?",
-        );
-        if (confirmDelete) deleteTransaction(tx.id);
+    const handleDelete = async (tx: Transaction) => {
+        const confirmed = await confirm({
+            title: 'Delete transaction',
+            message: tx.recurrenceId
+                ? 'Delete this recurring occurrence for this month only?'
+                : `Delete "${tx.name}"? This cannot be undone.`,
+            confirmLabel: 'Delete',
+            destructive: true,
+        });
+        if (!confirmed) return;
+        try {
+            await deleteTransaction(tx.id);
+        } catch (error) {
+            console.error('Failed to delete transaction:', error);
+            showToast({ variant: 'error', message: 'Failed to delete the transaction. Please try again.' });
+        }
     };
 
     const handleEditInManager = (recurrenceId: string) =>
         router.push(`/recurring?edit=${recurrenceId}`);
 
-    // Filter transactions up to current date only (for balance calculation)
-    const currentDateStr = toLocalIsoDate(today);
-    const pastTransactions = transactions.filter(t => t.date <= currentDateStr);
-    
-    const totalIncome = pastTransactions.filter(t => t.type === 'income').reduce((acc, t) => acc + t.amount, 0);
-    const totalExpense = pastTransactions.filter(t => t.type === 'expense').reduce((acc, t) => acc + t.amount, 0);
-    const net = totalIncome - totalExpense;
+    // Balance totals only count transactions up to today (future recurring
+    // instances in the current month are excluded).
+    const { totalIncome, totalExpense, net } = useMemo(() => {
+        let income = 0;
+        let expense = 0;
+        for (const tx of transactions) {
+            if (tx.date > todayIso) continue;
+            if (tx.type === 'income') income += tx.amount;
+            else expense += tx.amount;
+        }
+        return { totalIncome: income, totalExpense: expense, net: income - expense };
+    }, [transactions, todayIso]);
 
     const monthOptions = useMemo(() => {
         return buildVisibleMonthOptions(transactions.map((tx) => tx.date), today);

@@ -42,6 +42,8 @@ export const viewport: Viewport = {
 };
 
 import { UserProvider } from "@/contexts/UserContext";
+import { ToastProvider } from "@/contexts/ToastContext";
+import { ConfirmProvider } from "@/components/ui/ConfirmDialog";
 import { Shell } from "@/components/Shell";
 import { ServiceWorkerRegistration } from "@/components/ServiceWorkerRegistration";
 
@@ -57,9 +59,13 @@ export default function RootLayout({
       >
         <ServiceWorkerRegistration />
         <UserProvider>
-          <Shell>
-            {children}
-          </Shell>
+          <ToastProvider>
+            <ConfirmProvider>
+              <Shell>
+                {children}
+              </Shell>
+            </ConfirmProvider>
+          </ToastProvider>
         </UserProvider>
       </body>
     </html>

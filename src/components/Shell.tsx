@@ -3,12 +3,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import { Wallet, Target, BarChart3, Sparkles, Settings, AlertTriangle, CheckCircle2, X, Download, Upload, Receipt, RotateCw } from 'lucide-react'; // Icons
+import { Wallet, Target, BarChart3, Sparkles, Settings, Download, Upload, Receipt, RotateCw } from 'lucide-react'; // Icons
 import { cn } from '@/lib/utils';
 import { useUser } from '@/contexts/UserContext';
+import { useToast } from '@/contexts/ToastContext';
+import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { useTransactions } from '@/hooks/useTransactions';
 import { useGoals } from '@/hooks/useGoals';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/Button';
 import { Dock } from '@/components/ui/dock-two';
 import FloatingActionMenu from '@/components/ui/floating-action-menu';
@@ -101,10 +102,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
     const { currentUser, login, logout, loading: userLoading } = useUser();
     const { transactions, loading: transactionsLoading, addTransaction } = useTransactions();
     const { addGoal } = useGoals();
+    const { showToast } = useToast();
+    const confirm = useConfirm();
     const [showSettingsModal, setShowSettingsModal] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const [importing, setImporting] = useState(false);
-    const [toast, setToast] = useState<{ variant: 'success' | 'error'; message: string } | null>(null);
     const [navMounted, setNavMounted] = useState(false);
     const [includeGoals, setIncludeGoals] = useState(false);
     const [importFile, setImportFile] = useState<File | null>(null);
@@ -133,12 +135,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
     const todayISO = useMemo(() => toLocalIsoDate(), []);
     const currentMonthEndISO = useMemo(() => getCurrentMonthEndIsoDate(), []);
     const defaultStartISO = useMemo(() => getCurrentMonthStartIsoDate(), []);
-
-    useEffect(() => {
-        if (!toast) return;
-        const timer = setTimeout(() => setToast(null), 4000);
-        return () => clearTimeout(timer);
-    }, [toast]);
 
     useEffect(() => {
         // Avoid hydration mismatches for the floating dock
@@ -295,7 +291,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 await batch.commit();
             }
 
-            setToast({
+            showToast({
                 variant: 'success',
                 message: includeGoals
                     ? 'Transactions, recurring data, and goals deleted successfully'
@@ -303,7 +299,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             });
         } catch (err) {
             console.error(err);
-            setToast({ variant: 'error', message: 'Error deleting transactions' });
+            showToast({ variant: 'error', message: 'Error deleting transactions' });
         } finally {
             setDeleting(false);
         }
@@ -323,7 +319,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             });
 
             if (docsToDelete.length === 0) {
-                setToast({ variant: 'error', message: `No transactions found in ${rangeLabel}` });
+                showToast({ variant: 'error', message: `No transactions found in ${rangeLabel}` });
                 return;
             }
 
@@ -359,13 +355,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 await batch.commit();
             }
 
-            setToast({
+            showToast({
                 variant: 'success',
                 message: `Deleted ${docsToDelete.length} transaction${docsToDelete.length === 1 ? '' : 's'} in ${rangeLabel}`,
             });
         } catch (err) {
             console.error(err);
-            setToast({ variant: 'error', message: 'Error deleting transactions in selected range' });
+            showToast({ variant: 'error', message: 'Error deleting transactions in selected range' });
         } finally {
             setDeleting(false);
         }
@@ -373,29 +369,34 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
     const handleDeleteData = async () => {
         if (!currentUser) {
-            setToast({ variant: 'error', message: 'Please sign in first' });
+            showToast({ variant: 'error', message: 'Please sign in first' });
             return;
         }
 
         if (deleteMode === 'all') {
-            const confirmText = includeGoals
-                ? 'Delete all transactions and goals? This cannot be undone.'
-                : 'Delete all transactions? This cannot be undone.';
-            if (!window.confirm(confirmText)) return;
+            const confirmed = await confirm({
+                title: includeGoals ? 'Delete all data' : 'Delete all transactions',
+                message: includeGoals
+                    ? 'Delete all transactions and goals? This cannot be undone.'
+                    : 'Delete all transactions? This cannot be undone.',
+                confirmLabel: 'Delete everything',
+                destructive: true,
+            });
+            if (!confirmed) return;
             await runDeleteAll();
             return;
         }
 
         if (deleteMode === 'month') {
             if (!selectedDeleteMonth) {
-                setToast({ variant: 'error', message: 'Please select a month to delete' });
+                showToast({ variant: 'error', message: 'Please select a month to delete' });
                 return;
             }
             const [yearStr, monthStr] = selectedDeleteMonth.split('-');
             const year = Number(yearStr);
             const month = Number(monthStr);
             if (!yearStr || !monthStr || Number.isNaN(year) || Number.isNaN(month)) {
-                setToast({ variant: 'error', message: 'Invalid month selected' });
+                showToast({ variant: 'error', message: 'Invalid month selected' });
                 return;
             }
 
@@ -405,26 +406,38 @@ export function Shell({ children }: { children: React.ReactNode }) {
             const endDate = `${yearStr}-${paddedMonth}-${String(lastDay).padStart(2, '0')}`;
             const monthLabel = transactionMonthOptions.find((option) => option.value === selectedDeleteMonth)?.label ?? selectedDeleteMonth;
 
-            if (!window.confirm(`Delete all transactions in ${monthLabel}? This cannot be undone.`)) return;
+            const confirmed = await confirm({
+                title: 'Delete month',
+                message: `Delete all transactions in ${monthLabel}? This cannot be undone.`,
+                confirmLabel: 'Delete',
+                destructive: true,
+            });
+            if (!confirmed) return;
             await runDeleteTransactionsInRange(startDate, endDate, monthLabel);
             return;
         }
 
         if (!deleteRangeStart || !deleteRangeEnd) {
-            setToast({ variant: 'error', message: 'Please select a valid date range' });
+            showToast({ variant: 'error', message: 'Please select a valid date range' });
             return;
         }
-        if (!window.confirm(`Delete all transactions from ${deleteRangeStart} to ${deleteRangeEnd}? This cannot be undone.`)) return;
+        const confirmed = await confirm({
+            title: 'Delete date range',
+            message: `Delete all transactions from ${deleteRangeStart} to ${deleteRangeEnd}? This cannot be undone.`,
+            confirmLabel: 'Delete',
+            destructive: true,
+        });
+        if (!confirmed) return;
         await runDeleteTransactionsInRange(deleteRangeStart, deleteRangeEnd, `${deleteRangeStart} to ${deleteRangeEnd}`);
     };
 
     const handleExportCsv = () => {
         if (!currentUser) {
-            setToast({ variant: 'error', message: 'Please sign in first' });
+            showToast({ variant: 'error', message: 'Please sign in first' });
             return;
         }
         if (exportRows.length === 0) {
-            setToast({ variant: 'error', message: 'No data found for this export selection' });
+            showToast({ variant: 'error', message: 'No data found for this export selection' });
             return;
         }
 
@@ -459,16 +472,16 @@ export function Shell({ children }: { children: React.ReactNode }) {
         document.body.removeChild(link);
         URL.revokeObjectURL(url);
 
-        setToast({ variant: 'success', message: `Exported ${exportRows.length} row${exportRows.length === 1 ? '' : 's'} to CSV` });
+        showToast({ variant: 'success', message: `Exported ${exportRows.length} row${exportRows.length === 1 ? '' : 's'} to CSV` });
     };
 
     const handleImportCsv = async () => {
         if (!currentUser) {
-            setToast({ variant: 'error', message: 'Please sign in first' });
+            showToast({ variant: 'error', message: 'Please sign in first' });
             return;
         }
         if (!importFile) {
-            setToast({ variant: 'error', message: 'Please choose a CSV file first' });
+            showToast({ variant: 'error', message: 'Please choose a CSV file first' });
             return;
         }
 
@@ -478,7 +491,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             const csvText = await importFile.text();
             const rows = parseDelimitedCsv(csvText, ',');
             if (rows.length < 2) {
-                setToast({ variant: 'error', message: 'CSV is empty or missing data rows' });
+                showToast({ variant: 'error', message: 'CSV is empty or missing data rows' });
                 return;
             }
 
@@ -492,7 +505,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             const amountIdx = findHeaderIndex(['amount', 'value']);
 
             if (dateIdx === -1 || nameIdx === -1 || categoryIdx === -1 || ownerIdx === -1 || amountIdx === -1) {
-                setToast({
+                showToast({
                     variant: 'error',
                     message: 'CSV must include headers: Date, Name, Category, Owner, Amount',
                 });
@@ -608,17 +621,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
             if (importedCount === 0) {
                 if (skipDuplicateImports && skippedDuplicateCount > 0) {
-                    setToast({
+                    showToast({
                         variant: 'error',
                         message: `No new rows imported. Skipped ${skippedDuplicateCount} duplicate row${skippedDuplicateCount === 1 ? '' : 's'}${skippedCount > 0 ? `, ${skippedCount} invalid row${skippedCount === 1 ? '' : 's'}` : ''}${skippedFutureCount > 0 ? `, and ${skippedFutureCount} future row${skippedFutureCount === 1 ? '' : 's'}` : ''}.`,
                     });
                 } else if (skippedFutureCount > 0) {
-                    setToast({
+                    showToast({
                         variant: 'error',
                         message: `No new rows imported. Skipped ${skippedFutureCount} future row${skippedFutureCount === 1 ? '' : 's'} after the current month.`,
                     });
                 } else {
-                    setToast({ variant: 'error', message: 'No valid rows to import from this CSV' });
+                    showToast({ variant: 'error', message: 'No valid rows to import from this CSV' });
                 }
                 return;
             }
@@ -634,7 +647,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 summaryParts.push(`Skipped ${skippedFutureCount} future row${skippedFutureCount === 1 ? '' : 's'} after the current month.`);
             }
 
-            setToast({
+            showToast({
                 variant: 'success',
                 message: summaryParts.join(' '),
             });
@@ -642,7 +655,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             setImportInputKey((prev) => prev + 1);
         } catch (error) {
             console.error(error);
-            setToast({ variant: 'error', message: 'Failed to import CSV file' });
+            showToast({ variant: 'error', message: 'Failed to import CSV file' });
         } finally {
             setImporting(false);
         }
@@ -650,11 +663,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
     const handleOpenBankPreview = async () => {
         if (!currentUser) {
-            setToast({ variant: 'error', message: 'Please sign in first' });
+            showToast({ variant: 'error', message: 'Please sign in first' });
             return;
         }
         if (!bankImportFile) {
-            setToast({ variant: 'error', message: 'Please choose a bank CSV file first' });
+            showToast({ variant: 'error', message: 'Please choose a bank CSV file first' });
             return;
         }
 
@@ -662,7 +675,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         try {
             const text = await bankImportFile.text();
             if (!isBankCsv(text)) {
-                setToast({
+                showToast({
                     variant: 'error',
                     message: "This doesn't look like a bank export. Use the regular Import button for Monopoluri CSVs.",
                 });
@@ -673,7 +686,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             const visibleRows = rows.filter((row) => isVisibleTransactionDate(row.date));
             const skippedFuture = rows.length - visibleRows.length;
             if (visibleRows.length === 0) {
-                setToast({
+                showToast({
                     variant: 'error',
                     message: skippedFuture > 0
                         ? `No importable rows found. Skipped ${skippedFuture} future row${skippedFuture === 1 ? '' : 's'} after the current month.`
@@ -685,7 +698,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             setBankImportPreview({ rows: visibleRows, existingTransactions: transactions, skippedInvalid, skippedFuture });
         } catch (error) {
             console.error(error);
-            setToast({ variant: 'error', message: 'Failed to read bank CSV file' });
+            showToast({ variant: 'error', message: 'Failed to read bank CSV file' });
         } finally {
             setOpeningBankPreview(false);
         }
@@ -693,11 +706,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
     const handleConfirmBankImport = async (rowsToImport: BankRow[]) => {
         if (!currentUser) {
-            setToast({ variant: 'error', message: 'Please sign in first' });
+            showToast({ variant: 'error', message: 'Please sign in first' });
             return;
         }
         if (rowsToImport.length === 0) {
-            setToast({ variant: 'error', message: 'No rows selected to import' });
+            showToast({ variant: 'error', message: 'No rows selected to import' });
             return;
         }
 
@@ -749,11 +762,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
             }
 
             if (importedCount === 0) {
-                setToast({ variant: 'error', message: 'No rows imported' });
+                showToast({ variant: 'error', message: 'No rows imported' });
                 return;
             }
 
-            setToast({
+            showToast({
                 variant: 'success',
                 message: `Imported ${importedCount} row${importedCount === 1 ? '' : 's'} from bank CSV.${skippedFutureCount > 0 ? ` Skipped ${skippedFutureCount} future row${skippedFutureCount === 1 ? '' : 's'} after the current month.` : ''}`,
             });
@@ -762,7 +775,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             setBankImportInputKey((prev) => prev + 1);
         } catch (error) {
             console.error(error);
-            setToast({ variant: 'error', message: 'Failed to import bank CSV' });
+            showToast({ variant: 'error', message: 'Failed to import bank CSV' });
         } finally {
             setBankImporting(false);
         }
@@ -795,13 +808,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
         try {
             const preview = await previewLegacyRecurringMigration();
             setMigrationPreview(preview);
-            setToast({
+            showToast({
                 variant: 'success',
                 message: `Preview ready: ${preview.legacyRootSeriesCount} legacy recurring series found.`,
             });
         } catch (error) {
             console.error(error);
-            setToast({ variant: 'error', message: 'Failed to preview recurring migration' });
+            showToast({ variant: 'error', message: 'Failed to preview recurring migration' });
         } finally {
             setMigrationPreviewLoading(false);
         }
@@ -809,18 +822,18 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
     const handleRunRecurringMigration = async () => {
         if (!canRunRecurringMigration) {
-            setToast({ variant: 'error', message: 'You are not allowed to run recurring migration.' });
+            showToast({ variant: 'error', message: 'You are not allowed to run recurring migration.' });
             return;
         }
         if (migrationConfirmText.trim() !== 'MIGRATE RECURRING') {
-            setToast({ variant: 'error', message: 'Type MIGRATE RECURRING to confirm migration.' });
+            showToast({ variant: 'error', message: 'Type MIGRATE RECURRING to confirm migration.' });
             return;
         }
 
         setMigrationRunning(true);
         try {
             const result = await runLegacyRecurringMigration(currentUser?.id ?? null);
-            setToast({
+            showToast({
                 variant: 'success',
                 message: `Migration completed: ${result.createdOrUpdatedSeriesCount} series and ${result.updatedOccurrencesCount} occurrences updated.`,
             });
@@ -829,7 +842,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             setMigrationPreview(preview);
         } catch (error) {
             console.error(error);
-            setToast({ variant: 'error', message: 'Recurring migration failed.' });
+            showToast({ variant: 'error', message: 'Recurring migration failed.' });
         } finally {
             setMigrationRunning(false);
         }
@@ -1242,28 +1255,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
                     </div>
                 </div>
             </Modal>
-
-            {toast && (
-                <div className="fixed bottom-6 right-6 z-[200] space-y-3 w-[400px] max-w-[calc(100%-2rem)]" aria-live="polite">
-                    <Alert
-                        variant={toast.variant === 'success' ? 'success' : 'error'}
-                        isNotification
-                        size="lg"
-                        layout="row"
-                        icon={toast.variant === 'success' ? <CheckCircle2 size={18} /> : <AlertTriangle size={18} />}
-                        action={
-                            <button onClick={() => setToast(null)} className="text-gray-500 hover:text-gray-800">
-                                <X size={16} />
-                            </button>
-                        }
-                    >
-                        <div>
-                            <AlertTitle className="mb-1">{toast.variant === 'success' ? 'Done' : 'Something went wrong'}</AlertTitle>
-                            <AlertDescription>{toast.message}</AlertDescription>
-                        </div>
-                    </Alert>
-                </div>
-            )}
 
             <AddTransactionModal
                 isOpen={showTxModal}
