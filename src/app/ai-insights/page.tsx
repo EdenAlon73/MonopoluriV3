@@ -1,128 +1,203 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { RefreshCw, Send, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Card } from "@/components/ui/Card";
 import { useUser } from "@/contexts/UserContext";
-import { db } from "@/lib/firebase";
-import { collection, getDocs, query } from "firebase/firestore";
+import { useTransactions } from "@/hooks/useTransactions";
+import { useGoals } from "@/hooks/useGoals";
+import { buildFinancialContext } from "@/lib/aiContext";
+
+const OPENROUTER_ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
+const OPENROUTER_MODEL = "liquid/lfm-2.5-1.2b-thinking:free";
+const API_KEY = process.env.NEXT_PUBLIC_OPENROUTER_API_KEY;
+
+const GREETING = "Hi! I'm your financial assistant. Ask me anything about your spending, income, or goals.";
+
+const SUGGESTIONS = [
+    "What did we spend most on this month?",
+    "How are our goals tracking?",
+    "Compare this month to last month",
+];
+
+type ChatMessage = { role: "user" | "assistant"; content: string };
+
+type OpenRouterResponse = {
+    choices?: Array<{ message?: { content?: string } }>;
+};
 
 export default function AIInsightsPage() {
-    const { currentUser } = useUser();
-    const [messages, setMessages] = useState<{ role: 'user' | 'assistant', content: string }[]>([
-        { role: 'assistant', content: 'Hello! I am your financial AI assistant. Ask me anything about your spending or goals.' }
-    ]);
+    const { currentUser, login } = useUser();
+    const { transactions, loading: transactionsLoading } = useTransactions();
+    const { goals, loading: goalsLoading } = useGoals();
+
+    const [messages, setMessages] = useState<ChatMessage[]>([{ role: "assistant", content: GREETING }]);
     const [input, setInput] = useState("");
     const [loading, setLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const messagesEndRef = useRef<HTMLDivElement>(null);
 
-    const sendMessage = async () => {
-        if (!input.trim() || !currentUser) return;
+    const dataLoading = transactionsLoading || goalsLoading;
+    const canSend = Boolean(currentUser) && !loading && !dataLoading && Boolean(API_KEY);
 
-        const newMessages = [...messages, { role: 'user' as const, content: input }];
-        setMessages(newMessages);
-        setInput("");
+    useEffect(() => {
+        messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    }, [messages, loading, error]);
+
+    const requestCompletion = async (history: ChatMessage[]) => {
         setLoading(true);
-
+        setError(null);
         try {
-            // Fetch financial data
-            const transactionsSnapshot = await getDocs(query(collection(db, 'transactions')));
-            const transactions = transactionsSnapshot.docs.map(doc => doc.data());
-
-            const goalsSnapshot = await getDocs(query(collection(db, 'goals')));
-            const goals = goalsSnapshot.docs.map(doc => doc.data());
-
-            // Build context
-            const financialContext = `
-You are a financial AI assistant. Here is the user's financial data:
-
-TRANSACTIONS (${transactions.length} total):
-${transactions.slice(0, 50).map(t =>
-                `- ${t.name}: €${t.amount} (${t.type}, ${t.categoryName}, ${t.date}, Owner: ${t.ownerId})`
-            ).join('\n')}
-
-GOALS (${goals.length} total):
-${goals.map(g =>
-                `- ${g.title}: €${g.savedAmount} / €${g.targetAmount} (${g.status}, Owner: ${g.owner})`
-            ).join('\n')}
-
-Use this data to answer the user's questions about their finances. Be specific and reference actual numbers from their data.
-`;
-
-            // Call OpenRouter directly
-            const apiKey = process.env.NEXT_PUBLIC_OPENROUTER_API_KEY;
-
-            if (!apiKey) {
-                setMessages([...newMessages, {
-                    role: 'assistant',
-                    content: "⚠️ OpenRouter API key is not configured. Please add NEXT_PUBLIC_OPENROUTER_API_KEY to your environment variables."
-                }]);
-                setLoading(false);
-                return;
-            }
-
-            const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+            const response = await fetch(OPENROUTER_ENDPOINT, {
                 method: "POST",
                 headers: {
-                    "Authorization": `Bearer ${apiKey}`,
+                    "Authorization": `Bearer ${API_KEY}`,
                     "Content-Type": "application/json",
                     "HTTP-Referer": window.location.origin,
-                    "X-Title": "MonopoluriV3",
+                    "X-Title": "Monopoluri",
                 },
                 body: JSON.stringify({
-                    "model": "liquid/lfm-2.5-1.2b-thinking:free",
-                    "messages": [
-                        { role: 'system', content: financialContext },
-                        ...newMessages
+                    model: OPENROUTER_MODEL,
+                    messages: [
+                        { role: "system", content: buildFinancialContext(transactions, goals) },
+                        ...history,
                     ],
-                })
+                }),
             });
 
             if (!response.ok) {
-                const errorText = await response.text();
-                throw new Error(`OpenRouter API Error: ${errorText}`);
+                throw new Error(`The AI service returned an error (${response.status}).`);
             }
 
-            const data = await response.json();
-            const aiResponse = data.choices[0].message.content;
+            const data: OpenRouterResponse = await response.json();
+            const content = data.choices?.[0]?.message?.content;
+            if (!content) {
+                throw new Error("The AI service returned an empty response.");
+            }
 
-            setMessages([...newMessages, { role: 'assistant', content: aiResponse }]);
-        } catch (error) {
-            console.error("AI Error:", error);
-            setMessages([...newMessages, {
-                role: 'assistant',
-                content: `Error connecting to AI: ${error instanceof Error ? error.message : 'Unknown error'}`
-            }]);
+            setMessages([...history, { role: "assistant", content }]);
+        } catch (err) {
+            console.error("AI error:", err);
+            setError(err instanceof Error ? err.message : "Something went wrong.");
         } finally {
             setLoading(false);
         }
     };
 
+    const sendMessage = (text: string) => {
+        const trimmed = text.trim();
+        if (!trimmed || !canSend) return;
+        const history: ChatMessage[] = [...messages, { role: "user", content: trimmed }];
+        setMessages(history);
+        setInput("");
+        void requestCompletion(history);
+    };
+
+    const retry = () => {
+        if (loading) return;
+        void requestCompletion(messages);
+    };
+
+    const showSuggestions = messages.length === 1 && !loading && canSend;
+
     return (
-        <div className="flex flex-col h-[calc(100vh-8rem)]">
+        <div className="flex flex-col h-[calc(100dvh-13rem)] sm:h-[calc(100dvh-11rem)]">
             <h2 className="text-3xl font-bold text-[#323338] mb-6">AI Insights</h2>
 
             <Card className="flex-1 flex flex-col overflow-hidden">
                 <div className="flex-1 overflow-auto p-4 space-y-4">
-                    {messages.map((m, i) => (
-                        <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                            <div className={`max-w-[80%] p-3 rounded-xl ${m.role === 'user' ? 'bg-[#0073ea] text-white' : 'bg-gray-100 text-gray-800'}`}>
-                                {m.content}
+                    {messages.map((message, index) => (
+                        <div key={index} className={`flex items-end gap-2 ${message.role === "user" ? "justify-end" : "justify-start"}`}>
+                            {message.role === "assistant" && (
+                                <div className="flex-shrink-0 w-7 h-7 rounded-full bg-[#e6f0ff] text-[#0073ea] flex items-center justify-center" aria-hidden="true">
+                                    <Sparkles size={14} />
+                                </div>
+                            )}
+                            <div
+                                className={`max-w-[80%] px-3.5 py-2.5 text-sm whitespace-pre-wrap ${message.role === "user"
+                                    ? "bg-[#0073ea] text-white rounded-2xl rounded-br-md"
+                                    : "bg-gray-100 text-gray-800 rounded-2xl rounded-bl-md"
+                                    }`}
+                            >
+                                {message.content}
                             </div>
                         </div>
                     ))}
-                    {loading && <div className="text-sm text-gray-500 italic">Thinking...</div>}
+
+                    {loading && (
+                        <div className="flex items-end gap-2 justify-start" role="status" aria-label="Assistant is thinking">
+                            <div className="flex-shrink-0 w-7 h-7 rounded-full bg-[#e6f0ff] text-[#0073ea] flex items-center justify-center" aria-hidden="true">
+                                <Sparkles size={14} />
+                            </div>
+                            <div className="bg-gray-100 rounded-2xl rounded-bl-md px-4 py-3 flex items-center gap-1">
+                                <span className="w-1.5 h-1.5 rounded-full bg-gray-400 animate-bounce" />
+                                <span className="w-1.5 h-1.5 rounded-full bg-gray-400 animate-bounce [animation-delay:150ms]" />
+                                <span className="w-1.5 h-1.5 rounded-full bg-gray-400 animate-bounce [animation-delay:300ms]" />
+                            </div>
+                        </div>
+                    )}
+
+                    {error && !loading && (
+                        <div className="flex justify-start">
+                            <div className="max-w-[80%] rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700 space-y-2">
+                                <p>{error}</p>
+                                <Button variant="ghost" size="sm" onClick={retry} className="text-red-700 hover:bg-red-100 -ml-2">
+                                    <RefreshCw size={14} className="mr-1.5" />
+                                    Retry
+                                </Button>
+                            </div>
+                        </div>
+                    )}
+
+                    {showSuggestions && (
+                        <div className="flex flex-wrap gap-2 pt-1">
+                            {SUGGESTIONS.map((suggestion) => (
+                                <button
+                                    key={suggestion}
+                                    type="button"
+                                    onClick={() => sendMessage(suggestion)}
+                                    className="rounded-full border border-[#0073ea]/30 bg-[#e6f0ff]/60 px-3 py-1.5 text-xs font-medium text-[#0073ea] hover:bg-[#e6f0ff] transition-colors"
+                                >
+                                    {suggestion}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+
+                    <div ref={messagesEndRef} />
                 </div>
+
+                {!API_KEY && (
+                    <div className="px-4 py-2 border-t bg-amber-50 text-xs text-amber-800">
+                        The AI service isn&apos;t configured — add NEXT_PUBLIC_OPENROUTER_API_KEY to the environment.
+                    </div>
+                )}
+
+                {!currentUser && (
+                    <div className="px-4 py-3 border-t bg-gray-50 flex items-center justify-between gap-3">
+                        <p className="text-sm text-gray-600">Sign in to ask about your finances.</p>
+                        <Button size="sm" onClick={login}>Sign In</Button>
+                    </div>
+                )}
+
                 <div className="p-4 border-t flex gap-2">
                     <Input
                         value={input}
-                        onChange={e => setInput(e.target.value)}
-                        onKeyDown={e => e.key === 'Enter' && sendMessage()}
-                        placeholder="Ask about your finances..."
-                        disabled={loading || !currentUser}
+                        onChange={(e) => setInput(e.target.value)}
+                        onKeyDown={(e) => e.key === "Enter" && sendMessage(input)}
+                        placeholder={dataLoading ? "Loading your data…" : "Ask about your finances…"}
+                        disabled={!canSend}
+                        aria-label="Message the financial assistant"
                     />
-                    <Button onClick={sendMessage} disabled={loading || !currentUser}>
-                        {currentUser ? 'Send' : 'Sign in to Ask'}
+                    <Button
+                        onClick={() => sendMessage(input)}
+                        disabled={!canSend || !input.trim()}
+                        aria-label="Send message"
+                        className="px-3"
+                    >
+                        <Send size={18} />
                     </Button>
                 </div>
             </Card>
