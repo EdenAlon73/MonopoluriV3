@@ -236,7 +236,7 @@ export function ImportSection({ transactions }: ImportSectionProps) {
                 accept=".csv,text/csv"
                 onChange={(e) => setImportFile(e.target.files?.[0] ?? null)}
                 aria-label="Choose CSV file to import"
-                className="file-input file-input-bordered w-full"
+                className="w-full text-sm text-ink-secondary rounded-control border border-border bg-white p-2 file:mr-3 file:rounded-md file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-brand-600 file:text-sm file:font-medium"
             />
             <label className="flex items-center gap-2 text-sm text-gray-700">
                 <input

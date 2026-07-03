@@ -35,7 +35,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#6BA84F",
+  themeColor: "#f6f7f9",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -53,9 +53,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" data-theme="pastel">
+    <html lang="en">
       <body
-        className={`${manrope.variable} ${plexMono.variable} antialiased bg-base-100 text-base-content`}
+        className={`${manrope.variable} ${plexMono.variable} antialiased`}
       >
         <ServiceWorkerRegistration />
         <UserProvider>

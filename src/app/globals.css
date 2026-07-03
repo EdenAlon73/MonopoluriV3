@@ -1,19 +1,63 @@
 @import "tailwindcss";
-@plugin "daisyui";
 
 @theme {
   --font-sans: var(--font-manrope);
   --font-mono: var(--font-plex-mono);
-}
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Brand — anchored on #0073ea */
+  --color-brand-50: #eef6ff;
+  --color-brand-100: #d9ebff;
+  --color-brand-200: #b3d6ff;
+  --color-brand-300: #7ab8ff;
+  --color-brand-400: #3d94f7;
+  --color-brand-500: #0073ea;
+  --color-brand-600: #0062c7;
+  --color-brand-700: #004e9e;
+  --color-brand-800: #003b78;
+  --color-brand-900: #0a2c55;
+
+  /* Surfaces & text (cool gray — harmonizes with the cool brand blue) */
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f6f7f9; /* app background */
+  --color-surface-inset: #eef0f4; /* table heads, segmented tracks, skeletons */
+  --color-border: #e3e6ec;
+  --color-border-strong: #cdd3de;
+  --color-ink: #23272f; /* primary text */
+  --color-ink-secondary: #5b6472; /* meta text — AA on white */
+  --color-ink-muted: #8b93a1; /* placeholders/decorative only (below AA) */
+
+  /* Status */
+  --color-success-50: #ecfdf5;
+  --color-success-500: #10b981;
+  --color-success-600: #059669;
+  --color-success-700: #047857;
+  --color-warning-50: #fffbeb;
+  --color-warning-600: #d97706;
+  --color-warning-700: #b45309;
+  --color-danger-50: #fdeef1;
+  --color-danger-100: #fbdce2;
+  --color-danger-500: #e2445c;
+  --color-danger-600: #c43249;
+  --color-danger-700: #a5273c;
+
+  /* Money semantics: income green everywhere; expense red is for charts only
+     (expense amounts in lists stay ink for calm) */
+  --color-income: #059669;
+  --color-expense: #e2445c;
+
+  /* Radius (custom names, Tailwind defaults untouched) */
+  --radius-control: 0.625rem; /* buttons, inputs, pills */
+  --radius-card: 1rem; /* cards, modals */
+
+  /* Shadows */
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.06);
+  --shadow-raised: 0 4px 12px rgb(16 24 40 / 0.08), 0 2px 4px rgb(16 24 40 / 0.04);
+  --shadow-overlay: 0 20px 40px -8px rgb(16 24 40 / 0.18);
+  --shadow-fab: 0 12px 24px rgb(0 115 234 / 0.35);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--color-surface-subtle);
+  color: var(--color-ink);
   font-family: var(--font-manrope), sans-serif;
 }
-
