@@ -1,5 +1,7 @@
 {
-  "projects": {},
+  "projects": {
+    "default": "monopoluri-v3-eden"
+  },
   "targets": {},
   "etags": {}
 }
