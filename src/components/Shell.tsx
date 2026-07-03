@@ -21,6 +21,8 @@ import { Transaction } from '@/types/transactions';
 import { previewLegacyRecurringMigration, RecurringMigrationPreview, runLegacyRecurringMigration } from '@/lib/recurringMigration';
 import { parseDelimitedCsv, normalizeHeader, toIsoDate, parseAmount, dateAmountSignature } from '@/lib/csvHelpers';
 import { isEdenAccount, ownerLabel, parseOwnerString } from '@/lib/owners';
+import { formatSignedEuro } from '@/lib/format';
+import { getCreatedAtSeconds } from '@/lib/transactionHelpers';
 import { parseBankCsv, isBankCsv, BankRow } from '@/lib/bankCsvImport';
 import { BankImportPreviewModal } from '@/components/modals/BankImportPreviewModal';
 import {
@@ -50,14 +52,6 @@ function escapeCsvValue(value: string | number) {
         return `"${text.replace(/"/g, '""')}"`;
     }
     return text;
-}
-
-function getCreatedAtSeconds(value: unknown): number {
-    if (value && typeof value === 'object' && 'seconds' in value) {
-        const seconds = (value as { seconds?: unknown }).seconds;
-        if (typeof seconds === 'number') return seconds;
-    }
-    return 0;
 }
 
 function ProfileMenu({ currentUser, onLogout }: { currentUser: User; onLogout: () => Promise<void> }) {
@@ -436,7 +430,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
         const headers = ['Date', 'Name', 'Category', 'Owner', 'Amount'];
         const rows = exportRows.map((tx) => {
-            const amount = `${tx.type === 'income' ? '+' : '-'}€${tx.amount.toLocaleString()}`;
+            const amount = formatSignedEuro(tx.type, tx.amount);
             return [
                 tx.date,
                 tx.name,

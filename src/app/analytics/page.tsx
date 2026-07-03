@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { useTransactions } from "@/hooks/useTransactions";
 import { Transaction } from "@/types/transactions";
 import { buildVisibleMonthOptions, getCurrentMonthKey, toLocalIsoDate } from "@/lib/datePolicy";
+import { APP_LOCALE } from "@/lib/format";
 
 type Timeframe = 'This Month' | 'Last 3 Months' | 'YTD' | 'All Time' | 'Custom Month';
 
@@ -44,7 +45,7 @@ function parseDate(dateStr: string) {
 }
 
 function formatMonth(date: Date) {
-    return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+    return date.toLocaleDateString(APP_LOCALE, { month: 'short', year: 'numeric' });
 }
 
 function normalizeExpenseCategory(tx: Transaction) {

@@ -9,6 +9,7 @@ import {
     orderBy,
     query,
     serverTimestamp,
+    Timestamp,
     updateDoc,
     where,
     writeBatch,
@@ -115,8 +116,8 @@ function toRecurringTransaction(id: string, raw: Record<string, unknown>): Recur
         endDate: typeof raw.endDate === 'string' ? raw.endDate : null,
         anchorDay: clampAnchorDay(typeof raw.anchorDay === 'number' ? raw.anchorDay : inferredAnchor),
         status: coerceRecurringStatus(raw.status),
-        createdAt: raw.createdAt,
-        updatedAt: raw.updatedAt,
+        createdAt: raw.createdAt instanceof Timestamp ? raw.createdAt : null,
+        updatedAt: raw.updatedAt instanceof Timestamp ? raw.updatedAt : null,
     };
 }
 
@@ -130,7 +131,7 @@ function toRecurringException(id: string, raw: Record<string, unknown>): Recurri
         recurrenceId,
         date,
         kind,
-        createdAt: raw.createdAt,
+        createdAt: raw.createdAt instanceof Timestamp ? raw.createdAt : null,
     };
 }
 
@@ -174,7 +175,7 @@ function toTransaction(id: string, raw: Record<string, unknown>): Transaction {
         parentTransactionId: typeof raw.parentTransactionId === 'string' ? raw.parentTransactionId : undefined,
         recurrenceId: typeof raw.recurrenceId === 'string' ? raw.recurrenceId : undefined,
         occurrenceDate: typeof raw.occurrenceDate === 'string' ? raw.occurrenceDate : undefined,
-        createdAt: raw.createdAt,
+        createdAt: raw.createdAt instanceof Timestamp ? raw.createdAt : null,
     };
 }
 

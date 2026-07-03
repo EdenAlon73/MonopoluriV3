@@ -1,3 +1,5 @@
+import type { Timestamp } from 'firebase/firestore'
+
 export interface User {
     id: string
     name: string
@@ -26,7 +28,7 @@ export interface Transaction {
     parentTransactionId?: string // Links recurring instances to their base transaction
     recurrenceId?: string
     occurrenceDate?: string
-    createdAt?: unknown
+    createdAt?: Timestamp | null // null while a local serverTimestamp() write is pending
 }
 
 export interface TransactionSummary {

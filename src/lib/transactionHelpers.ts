@@ -51,3 +51,8 @@ export function normalizeTransactionCategoryFields<T extends { type: TxType; cat
 export function isTransactionOnOrAfterCutoff(date?: string) {
     return typeof date === 'string' && date >= TRANSACTION_CUTOFF_DATE;
 }
+
+// Sort key for "when was this record created"; 0 while serverTimestamp() is pending.
+export function getCreatedAtSeconds(value: Transaction['createdAt']): number {
+    return value?.seconds ?? 0;
+}

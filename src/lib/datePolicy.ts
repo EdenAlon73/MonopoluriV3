@@ -1,3 +1,10 @@
+// Date-basis invariant: this module intentionally uses LOCAL wall-clock time to
+// decide "today" / "current month" (user-facing policy), while recurringEngine
+// uses Date.UTC purely as overflow-safe calendar arithmetic on parsed ISO parts.
+// The two never exchange Date objects — only ISO 'YYYY-MM-DD' strings — so there
+// is no timezone/DST skew between them. Keep it that way.
+import { APP_LOCALE } from '@/lib/format';
+
 export type MonthOption = {
     value: string;
     label: string;
@@ -34,7 +41,7 @@ export function monthKeyToLabel(monthKey: string): string {
     const match = /^(\d{4})-(\d{2})$/.exec(monthKey);
     if (!match) return monthKey;
     const date = new Date(Number(match[1]), Number(match[2]) - 1, 1);
-    return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    return date.toLocaleDateString(APP_LOCALE, { month: 'long', year: 'numeric' });
 }
 
 export function isVisibleTransactionDate(isoDate: string, today: Date = new Date()): boolean {

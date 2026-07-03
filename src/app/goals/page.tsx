@@ -8,6 +8,7 @@ import { useUser } from '@/contexts/UserContext';
 import { useGoals } from '@/hooks/useGoals';
 import { Goal } from '@/types/goals';
 import { AddFundsModal } from '@/components/modals/AddFundsModal';
+import { formatEuro } from '@/lib/format';
 
 const ICON_MAP: Record<string, React.ElementType> = {
     shield: Shield, laptop: Smartphone, plane: Plane, dumbbell: Dumbbell,
@@ -79,8 +80,8 @@ export default function GoalsPage() {
                                     <Icon size={24} />
                                 </div>
                                 <div className="text-right">
-                                    <div className="text-2xl font-bold text-gray-900">€{goal.savedAmount.toLocaleString()}</div>
-                                    <div className="text-sm text-gray-500">of €{goal.targetAmount.toLocaleString()}</div>
+                                    <div className="text-2xl font-bold text-gray-900">{formatEuro(goal.savedAmount)}</div>
+                                    <div className="text-sm text-gray-500">of {formatEuro(goal.targetAmount)}</div>
                                 </div>
                             </div>
 
@@ -141,7 +142,7 @@ export default function GoalsPage() {
                                     </div>
                                     <h3 className="text-lg font-bold text-gray-900">{goal.title}</h3>
                                     <p className="text-green-700 mt-1 font-medium">
-                                        Saved €{goal.savedAmount.toLocaleString()}
+                                        Saved {formatEuro(goal.savedAmount)}
                                     </p>
                                 </Card>
                             )

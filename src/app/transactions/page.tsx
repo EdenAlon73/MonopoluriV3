@@ -7,7 +7,9 @@ import { useTransactions } from "@/hooks/useTransactions";
 import { ChevronUp, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { Transaction } from "@/types/transactions";
 import { EditTransactionModal } from "@/components/modals/EditTransactionModal";
-import { resolveCategoryForTransaction } from "@/lib/transactionHelpers";
+import { getCreatedAtSeconds, resolveCategoryForTransaction } from "@/lib/transactionHelpers";
+import { formatDayLabel, formatEuro, formatSignedEuro } from "@/lib/format";
+import { ownerLabel } from "@/lib/owners";
 import { getCategoryColor, getCategoryIcon } from "@/lib/categoryIcons";
 import { TransactionCardMobile } from "@/components/transactions/TransactionCardMobile";
 import { useRouter } from "next/navigation";
@@ -25,14 +27,6 @@ interface SortIconProps {
 function SortIcon({ field, activeField, direction }: SortIconProps) {
     if (activeField !== field) return null;
     return direction === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />;
-}
-
-function getCreatedAtSeconds(value: unknown): number {
-    if (value && typeof value === 'object' && 'seconds' in value) {
-        const seconds = (value as { seconds?: unknown }).seconds;
-        if (typeof seconds === 'number') return seconds;
-    }
-    return 0;
 }
 
 const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -301,11 +295,11 @@ export default function TransactionsPage() {
                 </td>
                 <td className="p-3">
                     <span className="text-xs bg-gray-100 text-gray-700 px-2 py-1 rounded-full">
-                        {tx.ownerType === 'shared' ? 'Shared' : 'Individual'}
+                        {ownerLabel(tx.ownerId, tx.ownerType)}
                     </span>
                 </td>
                 <td className={cn("p-3 text-right font-medium text-sm sm:text-base whitespace-nowrap", tx.type === 'income' ? "text-green-600" : "text-gray-900")}>
-                    {tx.type === 'income' ? '+' : '-'}€{tx.amount.toLocaleString()}
+                    {formatSignedEuro(tx.type, tx.amount)}
                 </td>
                 <td className="p-3 text-right space-x-2 whitespace-nowrap">
                     {tx.recurrenceId ? (
@@ -341,7 +335,7 @@ export default function TransactionsPage() {
         const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
         const startOfDate = new Date(d.getFullYear(), d.getMonth(), d.getDate());
         const diffDays = Math.round((startOfToday.getTime() - startOfDate.getTime()) / 86400000);
-        const dateLabel = d.toLocaleDateString('en-IE', { weekday: 'short', month: 'short', day: 'numeric' });
+        const dateLabel = formatDayLabel(iso);
         if (diffDays === 0) return `TODAY, ${dateLabel.toUpperCase()}`;
         if (diffDays === 1) return `YESTERDAY, ${dateLabel.toUpperCase()}`;
         return dateLabel.toUpperCase();
@@ -371,15 +365,15 @@ export default function TransactionsPage() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <Card>
                     <CardHeader className="pb-2"><span className="text-sm text-gray-500">Total Expenses</span></CardHeader>
-                    <CardContent><span className="text-2xl font-bold">€{totalExpense.toLocaleString()}</span></CardContent>
+                    <CardContent><span className="text-2xl font-bold">{formatEuro(totalExpense)}</span></CardContent>
                 </Card>
                 <Card>
                     <CardHeader className="pb-2"><span className="text-sm text-gray-500">Total Income</span></CardHeader>
-                    <CardContent><span className="text-2xl font-bold text-green-600">€{totalIncome.toLocaleString()}</span></CardContent>
+                    <CardContent><span className="text-2xl font-bold text-green-600">{formatEuro(totalIncome)}</span></CardContent>
                 </Card>
                 <Card>
                     <CardHeader className="pb-2"><span className="text-sm text-gray-500">Net Balance</span></CardHeader>
-                    <CardContent><span className="text-2xl font-bold text-[#0073ea]">€{net.toLocaleString()}</span></CardContent>
+                    <CardContent><span className="text-2xl font-bold text-[#0073ea]">{formatEuro(net)}</span></CardContent>
                 </Card>
             </div>
 

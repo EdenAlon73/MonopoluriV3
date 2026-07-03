@@ -1,3 +1,8 @@
+// Date-basis invariant: this engine does pure calendar math on ISO 'YYYY-MM-DD'
+// strings. Date.UTC is used only as an overflow-safe calculator (e.g. Jan 31 + 1
+// month) — no wall-clock or timezone semantics leak in or out. datePolicy.ts owns
+// the LOCAL-time notion of "today"/"current month". Never compare Date objects
+// across the two modules — only ISO strings.
 import { RecurringFrequency, RecurringTransaction } from '@/types/recurring';
 import { Transaction } from '@/types/transactions';
 

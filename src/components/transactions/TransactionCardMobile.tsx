@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils";
 import { getCategoryColor, getCategoryIcon } from "@/lib/categoryIcons";
 import { Transaction } from "@/types/transactions";
 import { resolveCategoryForTransaction } from "@/lib/transactionHelpers";
+import { APP_LOCALE, formatSignedEuro } from "@/lib/format";
+import { ownerLabel } from "@/lib/owners";
 
 interface TransactionCardMobileProps {
     transaction: Transaction;
@@ -17,7 +19,7 @@ interface TransactionCardMobileProps {
 function formatDateLabel(iso: string) {
     const d = new Date(iso + "T00:00:00");
     if (Number.isNaN(d.getTime())) return iso;
-    return d.toLocaleDateString("en-IE", { month: "short", day: "numeric" });
+    return d.toLocaleDateString(APP_LOCALE, { month: "short", day: "numeric" });
 }
 
 export function TransactionCardMobile({
@@ -38,7 +40,7 @@ export function TransactionCardMobile({
         style: { color },
     });
     const isIncome = tx.type === "income";
-    const ownerLabel = tx.ownerType === "shared" ? "Shared" : "Individual";
+    const ownerText = ownerLabel(tx.ownerId, tx.ownerType);
 
     return (
         <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm">
@@ -59,7 +61,7 @@ export function TransactionCardMobile({
                                 isIncome ? "text-green-600" : "text-gray-900",
                             )}
                         >
-                            {isIncome ? "+" : "-"}€{tx.amount.toLocaleString()}
+                            {formatSignedEuro(tx.type, tx.amount)}
                         </p>
                     </div>
 
@@ -78,7 +80,7 @@ export function TransactionCardMobile({
                         )}
                         <span className="text-gray-300">·</span>
                         <span className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 font-medium">
-                            {ownerLabel}
+                            {ownerText}
                         </span>
                     </div>
                 </div>

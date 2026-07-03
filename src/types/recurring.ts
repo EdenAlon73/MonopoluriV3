@@ -1,3 +1,4 @@
+import type { Timestamp } from 'firebase/firestore';
 import { Transaction } from '@/types/transactions';
 
 export type RecurringFrequency = Exclude<Transaction['frequency'], 'one-time'>;
@@ -18,8 +19,8 @@ export interface RecurringTransaction {
     endDate?: string | null;
     anchorDay: number;
     status: RecurringStatus;
-    createdAt?: unknown;
-    updatedAt?: unknown;
+    createdAt?: Timestamp | null; // null while a local serverTimestamp() write is pending
+    updatedAt?: Timestamp | null;
 }
 
 export type RecurringExceptionKind = 'manual-delete' | 'pause-skip';
@@ -29,5 +30,5 @@ export interface RecurringException {
     recurrenceId: string;
     date: string;
     kind: RecurringExceptionKind;
-    createdAt?: unknown;
+    createdAt?: Timestamp | null;
 }

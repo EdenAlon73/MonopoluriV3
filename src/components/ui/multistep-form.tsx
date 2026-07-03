@@ -19,6 +19,7 @@ import { Transaction } from "@/types/transactions";
 import { resolveCategoryForTransaction } from "@/lib/transactionHelpers";
 import { getCurrentMonthEndIsoDate, isDateAfterCurrentMonth, toLocalIsoDate } from "@/lib/datePolicy";
 import { formLabelToOwner, ownerIdToFormLabel } from "@/lib/owners";
+import { APP_LOCALE } from "@/lib/format";
 
 type StepKey = "type" | "description" | "amount" | "category" | "date" | "owner" | "review";
 
@@ -64,14 +65,14 @@ type MultiStepTransactionFormProps = {
 function formatAmount(amount: string) {
     const n = parseFloat(amount);
     if (!Number.isFinite(n) || n <= 0) return null;
-    return `€${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    return `€${n.toLocaleString(APP_LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 function formatDateLabel(iso: string) {
     if (!iso) return "—";
     const d = new Date(iso + "T00:00:00");
     if (Number.isNaN(d.getTime())) return iso;
-    return d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+    return d.toLocaleDateString(APP_LOCALE, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 }
 
 export function MultiStepTransactionForm({

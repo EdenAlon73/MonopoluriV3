@@ -11,6 +11,7 @@ import {
     query,
     serverTimestamp,
     setDoc,
+    Timestamp,
     updateDoc,
     writeBatch,
 } from 'firebase/firestore';
@@ -104,7 +105,7 @@ function toTransaction(id: string, raw: Record<string, unknown>): Transaction {
         parentTransactionId: typeof raw.parentTransactionId === 'string' ? raw.parentTransactionId : undefined,
         recurrenceId: typeof raw.recurrenceId === 'string' ? raw.recurrenceId : undefined,
         occurrenceDate: typeof raw.occurrenceDate === 'string' ? raw.occurrenceDate : undefined,
-        createdAt: raw.createdAt,
+        createdAt: raw.createdAt instanceof Timestamp ? raw.createdAt : null,
     };
 }
 

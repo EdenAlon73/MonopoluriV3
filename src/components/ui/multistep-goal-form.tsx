@@ -15,6 +15,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Button } from "./Button";
 import { cn } from "@/lib/utils";
 import { Goal } from "@/types/goals";
+import { APP_LOCALE } from "@/lib/format";
+import { toLocalIsoDate } from "@/lib/datePolicy";
 
 const THEME = "#0073ea";
 const THEME_TINT = "rgba(0, 115, 234, 0.08)";
@@ -65,18 +67,18 @@ type MultiStepGoalFormProps = {
 function formatAmount(amount: string) {
     const n = parseFloat(amount);
     if (!Number.isFinite(n) || n <= 0) return null;
-    return `€${n.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
+    return `€${n.toLocaleString(APP_LOCALE, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
 }
 
 function formatDateLabel(iso: string | undefined) {
     if (!iso) return "No deadline";
     const d = new Date(iso + "T00:00:00");
     if (Number.isNaN(d.getTime())) return iso;
-    return d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+    return d.toLocaleDateString(APP_LOCALE, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 }
 
 export function MultiStepGoalForm({ onSubmit, onClose, loading = false }: MultiStepGoalFormProps) {
-    const today = useMemo(() => new Date().toISOString().split("T")[0], []);
+    const today = useMemo(() => toLocalIsoDate(), []);
     const [currentStep, setCurrentStep] = useState(0);
     const [direction, setDirection] = useState<1 | -1>(1);
     const [submitting, setSubmitting] = useState(false);

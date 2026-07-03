@@ -8,6 +8,7 @@ import { RecurringTransaction } from '@/types/recurring';
 import { RecurringFormInput, RecurringTransactionModal } from '@/components/modals/RecurringTransactionModal';
 import { getCurrentMonthEndIsoDate, toLocalIsoDate } from '@/lib/datePolicy';
 import { ownerLabel } from '@/lib/owners';
+import { formatSignedEuro } from '@/lib/format';
 
 export default function RecurringPage() {
     const {
@@ -140,7 +141,7 @@ export default function RecurringPage() {
                                             )}
                                         </td>
                                         <td className={`p-3 text-right font-medium whitespace-nowrap ${item.type === 'income' ? 'text-green-600' : 'text-gray-900'}`}>
-                                            {item.type === 'income' ? '+' : '-'}€{item.amount.toLocaleString()}
+                                            {formatSignedEuro(item.type, item.amount)}
                                         </td>
                                         <td className="p-3 text-right whitespace-nowrap">
                                             <div className="inline-flex items-center gap-2">
