@@ -1,18 +1,46 @@
-rules_version='2'
+rules_version = '2';
 
+// Monopoluri is a private two-person app: all data is shared between the two
+// allowlisted accounts below. Anyone else — even signed in with Google — is denied.
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      // This rule allows anyone with your database reference to view, edit,
-      // and delete all data in your database. It is useful for getting
-      // started, but it is configured to expire after 30 days because it
-      // leaves your app open to attackers. At that time, all client
-      // requests to your database will be denied.
-      //
-      // Make sure to write security rules for your app before that time, or
-      // else all client requests to your database will be denied until you
-      // update your rules.
-      allow read, write: if request.auth != null;
+    function isAllowedUser() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in [
+          'edenalon73@gmail.com',
+          'sivanekron@gmail.com'
+        ];
     }
+
+    function isValidTransaction() {
+      let d = request.resource.data;
+      return d.name is string
+        && d.amount is number && d.amount >= 0
+        && d.type in ['income', 'expense']
+        && d.date is string && d.date.matches('\\d{4}-\\d{2}-\\d{2}');
+    }
+
+    match /transactions/{id} {
+      allow read, delete: if isAllowedUser();
+      allow create, update: if isAllowedUser() && isValidTransaction();
+    }
+
+    match /goals/{id} {
+      allow read, write: if isAllowedUser();
+    }
+
+    match /recurringTransactions/{id} {
+      allow read, delete: if isAllowedUser();
+      allow create, update: if isAllowedUser()
+        && request.resource.data.amount is number
+        && request.resource.data.startDate is string;
+    }
+
+    match /recurringExceptions/{id} {
+      allow read, write: if isAllowedUser();
+    }
+
+    // No {document=**} fallback: any other collection is denied by default.
   }
 }
