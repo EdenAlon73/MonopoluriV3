@@ -2,13 +2,19 @@
 
 import React, { useState } from 'react';
 import { Card } from "@/components/ui/Card";
-import { Shield, Smartphone, Plane, Dumbbell, Gift, Monitor, Car, Home, Plus } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { Shield, Smartphone, Plane, Dumbbell, Gift, Monitor, Car, Home, Plus, Target } from "lucide-react";
 import confetti from 'canvas-confetti';
+import { cn } from '@/lib/utils';
 import { useUser } from '@/contexts/UserContext';
 import { useGoals } from '@/hooks/useGoals';
 import { Goal } from '@/types/goals';
 import { AddFundsModal } from '@/components/modals/AddFundsModal';
+import { AddGoalModal } from '@/components/modals/AddGoalModal';
 import { formatEuro } from '@/lib/format';
+import { formatRelativeDeadline } from '@/lib/datePolicy';
 
 const ICON_MAP: Record<string, React.ElementType> = {
     shield: Shield, laptop: Smartphone, plane: Plane, dumbbell: Dumbbell,
@@ -22,12 +28,35 @@ const COLOR_MAP: Record<string, string> = {
     red: 'bg-red-100 text-red-700',
 };
 
+const DEADLINE_TONE_CLASS = {
+    normal: 'text-ink-secondary',
+    warning: 'text-warning-700',
+    overdue: 'text-danger-600',
+} as const;
+
+function GoalCardSkeleton() {
+    return (
+        <div className="rounded-card border border-border bg-white p-6 shadow-card space-y-4" aria-busy="true">
+            <div className="flex justify-between">
+                <Skeleton className="h-12 w-12 rounded-xl" />
+                <div className="space-y-2 text-right">
+                    <Skeleton className="h-6 w-24 ml-auto" />
+                    <Skeleton className="h-3.5 w-16 ml-auto" />
+                </div>
+            </div>
+            <Skeleton className="h-5 w-2/3" />
+            <Skeleton className="h-2.5 w-full rounded-full" />
+            <Skeleton className="h-11 w-full rounded-control" />
+        </div>
+    );
+}
+
 export default function GoalsPage() {
     const { currentUser } = useUser();
-    const { goals, loading, addFunds } = useGoals();
+    const { goals, loading, addFunds, addGoal } = useGoals();
 
-    // Modal State
     const [isAddFundsOpen, setIsAddFundsOpen] = useState(false);
+    const [isAddGoalOpen, setIsAddGoalOpen] = useState(false);
     const [selectedGoal, setSelectedGoal] = useState<Goal | null>(null);
 
     const handleGoalComplete = () => {
@@ -52,7 +81,21 @@ export default function GoalsPage() {
         }
     };
 
-    if (loading) return <div className="p-8">Loading goals...</div>;
+    if (loading) {
+        return (
+            <div className="space-y-8 pb-12">
+                <div>
+                    <h2 className="text-2xl sm:text-3xl font-bold text-ink">Goals</h2>
+                    <p className="text-ink-secondary">Track your savings targets</p>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                    <GoalCardSkeleton />
+                    <GoalCardSkeleton />
+                    <GoalCardSkeleton />
+                </div>
+            </div>
+        );
+    }
 
     const activeGoals = goals.filter(g => g.status === 'Active');
     const completedGoals = goals.filter(g => g.status === 'Completed');
@@ -62,8 +105,8 @@ export default function GoalsPage() {
             {/* Header */}
             <div className="flex items-center justify-between">
                 <div>
-                    <h2 className="text-3xl font-bold text-[#323338]">Goals</h2>
-                    <p className="text-gray-500">Track your savings targets</p>
+                    <h2 className="text-2xl sm:text-3xl font-bold text-ink">Goals</h2>
+                    <p className="text-ink-secondary">Track your savings targets</p>
                 </div>
             </div>
 
@@ -72,29 +115,32 @@ export default function GoalsPage() {
                 {activeGoals.map(goal => {
                     const Icon = ICON_MAP[goal.icon] || Gift;
                     const percent = Math.min(100, Math.round((goal.savedAmount / goal.targetAmount) * 100));
+                    const deadline = goal.deadline ? formatRelativeDeadline(goal.deadline) : null;
 
                     return (
-                        <Card key={goal.id} className="p-6 hover:shadow-md transition-shadow">
+                        <Card key={goal.id} className="p-6 hover:shadow-raised transition-shadow">
                             <div className="flex justify-between items-start mb-4">
-                                <div className={`p-3 rounded-xl ${COLOR_MAP[goal.color] || 'bg-gray-100'}`}>
+                                <div className={`p-3 rounded-xl ${COLOR_MAP[goal.color] || 'bg-surface-inset'}`}>
                                     <Icon size={24} />
                                 </div>
                                 <div className="text-right">
-                                    <div className="text-2xl font-bold text-gray-900">{formatEuro(goal.savedAmount)}</div>
-                                    <div className="text-sm text-gray-500">of {formatEuro(goal.targetAmount)}</div>
+                                    <div className="font-mono text-2xl font-bold tabular-nums text-ink">{formatEuro(goal.savedAmount)}</div>
+                                    <div className="text-sm text-ink-secondary">of {formatEuro(goal.targetAmount)}</div>
                                 </div>
                             </div>
 
-                            <h3 className="text-lg font-semibold text-gray-900 mb-2">{goal.title}</h3>
+                            <h3 className="text-lg font-semibold text-ink mb-2">{goal.title}</h3>
 
                             <div className="space-y-2 mb-6">
-                                <div className="flex justify-between text-xs font-medium text-gray-500">
-                                    <span>{percent}% Saved</span>
-                                    {goal.deadline && <span>Due {goal.deadline}</span>}
+                                <div className="flex justify-between text-xs font-medium">
+                                    <span className="text-ink-secondary">{percent}% Saved</span>
+                                    {deadline && (
+                                        <span className={DEADLINE_TONE_CLASS[deadline.tone]}>{deadline.label}</span>
+                                    )}
                                 </div>
-                                <div className="w-full bg-gray-100 rounded-full h-2 overflow-hidden">
+                                <div className="w-full bg-surface-inset rounded-full h-2.5 overflow-hidden">
                                     <div
-                                        className="bg-[#0073ea] h-full transition-all duration-500"
+                                        className="bg-brand-500 h-full rounded-full transition-all duration-500"
                                         style={{ width: `${percent}%` }}
                                     />
                                 </div>
@@ -103,7 +149,12 @@ export default function GoalsPage() {
                             <button
                                 onClick={() => handleAddFundsClick(goal)}
                                 disabled={!currentUser}
-                                className="w-full py-2.5 rounded-lg border-2 border-dashed border-gray-200 text-gray-500 hover:border-[#0073ea] hover:text-[#0073ea] hover:bg-blue-50 font-medium transition-all flex items-center justify-center gap-2"
+                                className={cn(
+                                    "w-full min-h-11 rounded-control border-2 border-dashed border-border-strong text-ink-secondary font-medium transition-all flex items-center justify-center gap-2",
+                                    "hover:border-brand-500 hover:text-brand-600 hover:bg-brand-50",
+                                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50",
+                                    "disabled:opacity-50 disabled:pointer-events-none"
+                                )}
                             >
                                 <Plus size={16} />
                                 Add Funds
@@ -113,35 +164,42 @@ export default function GoalsPage() {
                 })}
 
                 {activeGoals.length === 0 && (
-                    <div className="col-span-full py-12 text-center text-gray-400 bg-gray-50 rounded-2xl border-2 border-dashed border-gray-200">
-                        <Gift className="mx-auto mb-3 opacity-20" size={48} />
-                        <p>No active goals yet. Create one to start saving!</p>
-                    </div>
+                    <EmptyState
+                        icon={Target}
+                        title="No active goals yet"
+                        description="Set a savings target and watch the progress bar fill up."
+                        className="col-span-full"
+                        action={(
+                            <Button onClick={() => setIsAddGoalOpen(true)} disabled={!currentUser}>
+                                Create a goal
+                            </Button>
+                        )}
+                    />
                 )}
             </div>
 
             {/* Completed Goals Section */}
             {completedGoals.length > 0 && (
-                <div className="pt-8 border-t border-gray-100">
-                    <h3 className="text-xl font-bold text-gray-800 mb-6 flex items-center gap-2">
-                        <Gift className="text-green-500" />
+                <div className="pt-8 border-t border-border/60">
+                    <h3 className="text-xl font-bold text-ink mb-6 flex items-center gap-2">
+                        <Gift className="text-success-600" />
                         Completed Goals
                     </h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                         {completedGoals.map(goal => {
                             const Icon = ICON_MAP[goal.icon] || Gift;
                             return (
-                                <Card key={goal.id} className="p-6 bg-green-50/50 border-green-100 opacity-80 hover:opacity-100 transition-opacity">
+                                <Card key={goal.id} className="p-6 bg-success-50/50 border-success-600/20 opacity-80 hover:opacity-100 transition-opacity">
                                     <div className="flex justify-between items-center mb-4">
-                                        <div className="p-3 rounded-xl bg-green-100 text-green-700">
+                                        <div className="p-3 rounded-xl bg-success-50 text-success-700">
                                             <Icon size={24} />
                                         </div>
-                                        <span className="bg-green-100 text-green-700 text-xs font-bold px-2 py-1 rounded-full uppercase tracking-wider">
+                                        <span className="bg-success-50 text-success-700 text-xs font-bold px-2 py-1 rounded-full uppercase tracking-wider">
                                             Completed
                                         </span>
                                     </div>
-                                    <h3 className="text-lg font-bold text-gray-900">{goal.title}</h3>
-                                    <p className="text-green-700 mt-1 font-medium">
+                                    <h3 className="text-lg font-bold text-ink">{goal.title}</h3>
+                                    <p className="text-success-700 mt-1 font-medium">
                                         Saved {formatEuro(goal.savedAmount)}
                                     </p>
                                 </Card>
@@ -157,6 +215,14 @@ export default function GoalsPage() {
                 onClose={() => setIsAddFundsOpen(false)}
                 goal={selectedGoal}
                 onConfirm={handleConfirmFunds}
+            />
+            <AddGoalModal
+                isOpen={isAddGoalOpen}
+                onClose={() => setIsAddGoalOpen(false)}
+                onSave={async (goal) => {
+                    await addGoal(goal);
+                    setIsAddGoalOpen(false);
+                }}
             />
         </div>
     );

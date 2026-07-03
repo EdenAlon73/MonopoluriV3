@@ -2,30 +2,22 @@
 
 import React, { useMemo, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
+import { Select } from "@/components/ui/Select";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { SkeletonChart, SkeletonStatCard } from "@/components/ui/Skeleton";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, PieChart, Pie } from 'recharts';
-import { ArrowUpRight, ArrowDownRight } from "lucide-react";
+import { ArrowUpRight, ArrowDownRight, BarChart3 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTransactions } from "@/hooks/useTransactions";
 import { Transaction } from "@/types/transactions";
 import { buildVisibleMonthOptions, getCurrentMonthKey, toLocalIsoDate } from "@/lib/datePolicy";
 import { APP_LOCALE } from "@/lib/format";
+import { CHART_COLORS } from "@/lib/tokens";
+import { resolveCategoryForTransaction } from "@/lib/transactionHelpers";
+import { getCategoryColor } from "@/lib/categoryIcons";
 
 type Timeframe = 'This Month' | 'Last 3 Months' | 'YTD' | 'All Time' | 'Custom Month';
-
-const CATEGORY_COLORS = [
-    '#FF6B6B', // Red
-    '#4ECDC4', // Turquoise
-    '#45B7D1', // Blue
-    '#FFA07A', // Light Salmon
-    '#98D8C8', // Mint
-    '#F7DC6F', // Yellow
-    '#BB8FCE', // Purple
-    '#F8B739', // Orange
-    '#5DADE2', // Sky Blue
-    '#F1948A', // Pink
-    '#82E0AA', // Green
-    '#D7BDE2', // Lavender
-];
 
 const TIMEFRAMES: Timeframe[] = ['This Month', 'Last 3 Months', 'YTD', 'All Time'];
 
@@ -48,11 +40,6 @@ function formatMonth(date: Date) {
     return date.toLocaleDateString(APP_LOCALE, { month: 'short', year: 'numeric' });
 }
 
-// Category names are already normalized by useTransactions (via
-// normalizeTransactionCategoryFields), so this is just a display fallback.
-function expenseCategoryLabel(tx: Transaction) {
-    return tx.categoryName || tx.categoryId || 'Uncategorized';
-}
 
 function getRange(timeframe: Timeframe, today: Date, customMonth?: number, customYear?: number) {
     const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
@@ -177,20 +164,23 @@ function buildReport(transactions: Transaction[], timeframe: Timeframe, today: D
         expense: vals.expense,
     }));
 
-    // Spending by category (expenses only)
-    const expenseByCategory: Record<string, number> = {};
+    // Spending by category (expenses only). Colors come from the app-wide
+    // category palette so pie slices match the badges on the transactions list.
+    const expenseByCategory = new Map<string, { name: string; amount: number; color: string }>();
     slice.filter(t => t.type === 'expense').forEach(tx => {
-        const key = expenseCategoryLabel(tx);
-        expenseByCategory[key] = (expenseByCategory[key] || 0) + tx.amount;
+        const resolved = resolveCategoryForTransaction({
+            type: 'expense',
+            categoryId: tx.categoryId,
+            categoryName: tx.categoryName,
+        });
+        const entry = expenseByCategory.get(resolved.id) ?? { name: resolved.name, amount: 0, color: getCategoryColor(resolved.id) };
+        entry.amount += tx.amount;
+        expenseByCategory.set(resolved.id, entry);
     });
 
-    const spending = Object.entries(expenseByCategory)
-        .sort((a, b) => b[1] - a[1])
-        .map(([category, amount], idx) => ({
-            category,
-            amount,
-            color: CATEGORY_COLORS[idx % CATEGORY_COLORS.length],
-        }));
+    const spending = Array.from(expenseByCategory.values())
+        .sort((a, b) => b.amount - a.amount)
+        .map((entry) => ({ category: entry.name, amount: entry.amount, color: entry.color }));
 
     // Drilldown: top expenses
     const drilldown = slice
@@ -216,13 +206,15 @@ function buildReport(transactions: Transaction[], timeframe: Timeframe, today: D
 }
 
 function formatCurrency(value: number) {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(value);
+    return new Intl.NumberFormat(APP_LOCALE, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(value);
 }
 
 export default function AnalyticsPage() {
     const { transactions, loading } = useTransactions();
     const [timeframe, setTimeframe] = useState<Timeframe>('This Month');
-    const today = useMemo(() => new Date(), []);
+    // Derived from the ISO string so it refreshes if the app stays open past midnight.
+    const todayIso = toLocalIsoDate();
+    const today = useMemo(() => new Date(todayIso + 'T00:00:00'), [todayIso]);
     const currentMonthKey = useMemo(() => getCurrentMonthKey(today), [today]);
     const [customMonthKey, setCustomMonthKey] = useState(currentMonthKey);
 
@@ -249,80 +241,75 @@ export default function AnalyticsPage() {
     return (
         <div className="space-y-8">
             <div className="space-y-4">
-                <h2 className="text-3xl font-bold text-[#323338]">Analytics</h2>
-                <div className="flex items-center bg-white rounded-lg p-1 border gap-1 overflow-x-auto">
-                    {TIMEFRAMES.filter(t => t !== 'Custom Month').map((t) => (
-                        <button
-                            key={t}
-                            onClick={() => setTimeframe(t)}
-                            className={cn(
-                                "px-3 sm:px-4 py-1.5 text-xs sm:text-sm rounded-md transition-all whitespace-nowrap flex-shrink-0",
-                                timeframe === t ? "bg-[#0073ea] text-white shadow-sm" : "text-gray-600 hover:bg-gray-100"
-                            )}
+                <h2 className="text-2xl sm:text-3xl font-bold text-ink">Analytics</h2>
+                <div className="flex flex-col sm:flex-row gap-2">
+                    <SegmentedControl
+                        aria-label="Analytics timeframe"
+                        className="sm:flex-1"
+                        options={TIMEFRAMES.map((t) => ({ value: t, label: t }))}
+                        value={timeframe === 'Custom Month' ? ('' as Timeframe) : timeframe}
+                        onChange={(value) => setTimeframe(value)}
+                    />
+                    <div className="sm:w-48">
+                        <Select
+                            aria-label="Custom month"
+                            className={cn(timeframe === 'Custom Month' && "border-brand-500 ring-2 ring-brand-500/30")}
+                            value={timeframe === 'Custom Month' ? effectiveCustomMonthKey : ''}
+                            onChange={(e) => {
+                                if (e.target.value) {
+                                    setCustomMonthKey(e.target.value);
+                                    setTimeframe('Custom Month');
+                                }
+                            }}
                         >
-                            {t}
-                        </button>
-                    ))}
-                    <div className="h-6 w-px bg-gray-300 mx-1 flex-shrink-0" />
-                    <select
-                        className={cn(
-                            "px-2 sm:px-3 py-1.5 text-xs sm:text-sm rounded-md transition-all cursor-pointer focus:outline-none appearance-none bg-transparent flex-shrink-0 min-w-[100px]",
-                            timeframe === 'Custom Month' ? "bg-[#0073ea] text-white" : "text-gray-600 hover:bg-gray-100"
-                        )}
-                        value={timeframe === 'Custom Month' ? effectiveCustomMonthKey : ''}
-                        onChange={(e) => {
-                            if (e.target.value) {
-                                setCustomMonthKey(e.target.value);
-                                setTimeframe('Custom Month');
-                            }
-                        }}
-                    >
-                        <option value="">Select Month</option>
-                        {monthOptions.map(opt => (
-                            <option key={opt.value} value={opt.value}>
-                                {opt.label}
-                            </option>
-                        ))}
-                    </select>
+                            <option value="">Custom month…</option>
+                            {monthOptions.map(opt => (
+                                <option key={opt.value} value={opt.value}>
+                                    {opt.label}
+                                </option>
+                            ))}
+                        </Select>
+                    </div>
                 </div>
             </div>
 
             {loading ? (
-                <div className="text-gray-500">Loading analytics...</div>
+                <div className="space-y-6">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <SkeletonStatCard />
+                        <SkeletonStatCard />
+                        <SkeletonStatCard />
+                    </div>
+                    <SkeletonChart />
+                </div>
             ) : !hasData ? (
-                <Card>
-                    <CardContent className="py-10 text-center text-gray-500">
-                        No financial data yet for this timeframe. Add transactions to see analytics.
-                    </CardContent>
-                </Card>
+                <EmptyState
+                    icon={BarChart3}
+                    title="No data for this timeframe"
+                    description="Add transactions and the charts will build themselves."
+                />
             ) : (
                 <>
                     {/* Metrics Cards */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                        <Card>
-                            <CardHeader className="pb-2"><span className="text-sm text-gray-500">Net Balance</span></CardHeader>
-                            <CardContent>
-                                <div className="text-2xl font-bold">{formatCurrency(report.netWorth)}</div>
-                            </CardContent>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
+                        <Card className="p-4 sm:p-5">
+                            <p className="text-sm text-ink-secondary">Net Balance</p>
+                            <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-ink">{formatCurrency(report.netWorth)}</p>
                         </Card>
-                        <Card>
-                            <CardHeader className="pb-2"><span className="text-sm text-gray-500">Savings Rate</span></CardHeader>
-                            <CardContent>
-                                <div className="text-2xl font-bold">{report.savingsRate}%</div>
-                                <div className="w-full bg-gray-100 rounded-full h-1.5 mt-2">
-                                    <div className="bg-[#0073ea] h-1.5 rounded-full" style={{ width: `${Math.min(report.savingsRate, 100)}%` }}></div>
-                                </div>
-                            </CardContent>
+                        <Card className="p-4 sm:p-5">
+                            <p className="text-sm text-ink-secondary">Savings Rate</p>
+                            <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-ink">{report.savingsRate}%</p>
+                            <div className="w-full bg-surface-inset rounded-full h-1.5 mt-2">
+                                <div className="bg-brand-500 h-1.5 rounded-full" style={{ width: `${Math.min(report.savingsRate, 100)}%` }}></div>
+                            </div>
                         </Card>
-                        <Card>
-                            <CardHeader className="pb-2"><span className="text-sm text-gray-500">Total Spend</span></CardHeader>
-                            <CardContent>
-                                <div className="text-2xl font-bold">{formatCurrency(report.totalSpend)}</div>
-                                <div className={cn("flex items-center text-xs mt-1", report.spendDiff > 0 ? "text-red-500" : "text-green-600")}>
-                                    {report.spendDiff > 0 ? <ArrowUpRight size={14} className="mr-1" /> : <ArrowDownRight size={14} className="mr-1" />}
-                                    <span>{formatCurrency(Math.abs(report.spendDiff))} vs previous period</span>
-                                </div>
-                            </CardContent>
+                        <Card className="p-4 sm:p-5">
+                            <p className="text-sm text-ink-secondary">Total Spend</p>
+                            <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-ink">{formatCurrency(report.totalSpend)}</p>
+                            <div className={cn("flex items-center text-xs mt-1", report.spendDiff > 0 ? "text-danger-600" : "text-success-600")}>
+                                {report.spendDiff > 0 ? <ArrowUpRight size={14} className="mr-1" /> : <ArrowDownRight size={14} className="mr-1" />}
+                                <span>{formatCurrency(Math.abs(report.spendDiff))} vs previous period</span>
+                            </div>
                         </Card>
                     </div>
 
@@ -335,14 +322,14 @@ export default function AnalyticsPage() {
                             <CardContent className="h-[300px]">
                                 <ResponsiveContainer width="100%" height="100%">
                                     <BarChart data={report.trends} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
-                                        <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#9ca3af' }} />
-                                        <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#9ca3af' }} tickFormatter={(val) => `€${val}`} />
+                                        <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: CHART_COLORS.axis }} />
+                                        <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: CHART_COLORS.axis }} tickFormatter={(val) => `€${val}`} />
                                         <Tooltip
-                                            cursor={{ fill: '#f3f4f6' }}
+                                            cursor={{ fill: CHART_COLORS.cursor }}
                                             contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
                                         />
-                                        <Bar dataKey="income" fill="#10b981" radius={[4, 4, 0, 0]} name="Income" />
-                                        <Bar dataKey="expense" fill="#e2445c" radius={[4, 4, 0, 0]} name="Expense" />
+                                        <Bar dataKey="income" fill={CHART_COLORS.income} radius={[4, 4, 0, 0]} name="Income" />
+                                        <Bar dataKey="expense" fill={CHART_COLORS.expense} radius={[4, 4, 0, 0]} name="Expense" />
                                     </BarChart>
                                 </ResponsiveContainer>
                             </CardContent>
@@ -355,7 +342,7 @@ export default function AnalyticsPage() {
                             </CardHeader>
                             <CardContent className="flex flex-col items-center justify-center">
                                 {report.spending.length === 0 ? (
-                                    <div className="text-gray-500 text-sm py-8">No expenses in this timeframe.</div>
+                                    <div className="text-ink-secondary text-sm py-8">No expenses in this timeframe.</div>
                                 ) : (
                                     <>
                                         <ResponsiveContainer width="100%" height={200}>
@@ -380,7 +367,7 @@ export default function AnalyticsPage() {
                                             {report.spending.map((item) => (
                                                 <div key={item.category} className="flex items-center gap-1.5 min-w-0">
                                                     <div className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: item.color }} />
-                                                    <span className="text-gray-600 truncate flex-shrink min-w-0">{item.category}</span>
+                                                    <span className="text-ink-secondary truncate flex-shrink min-w-0">{item.category}</span>
                                                     <span className="font-medium whitespace-nowrap ml-auto">{formatCurrency(item.amount)}</span>
                                                 </div>
                                             ))}
@@ -398,16 +385,16 @@ export default function AnalyticsPage() {
                         </CardHeader>
                         <CardContent>
                             {report.drilldown.length === 0 ? (
-                                <div className="text-sm text-gray-500">No expenses to show.</div>
+                                <div className="text-sm text-ink-secondary">No expenses to show.</div>
                             ) : (
                                 <div className="space-y-3">
                                     {report.drilldown.map(item => (
-                                        <div key={item.id} className="flex items-center justify-between border-b border-gray-100 pb-2 last:border-0 last:pb-0">
+                                        <div key={item.id} className="flex items-center justify-between border-b border-border/60 pb-2 last:border-0 last:pb-0">
                                             <div>
-                                                <p className="text-sm font-medium text-gray-800">{item.name}</p>
-                                                <p className="text-xs text-gray-500">{item.date}</p>
+                                                <p className="text-sm font-medium text-ink">{item.name}</p>
+                                                <p className="text-xs text-ink-secondary">{item.date}</p>
                                             </div>
-                                            <span className="text-sm font-semibold text-gray-900">{formatCurrency(item.amount)}</span>
+                                            <span className="font-mono text-sm font-semibold tabular-nums text-ink">{formatCurrency(item.amount)}</span>
                                         </div>
                                     ))}
                                 </div>

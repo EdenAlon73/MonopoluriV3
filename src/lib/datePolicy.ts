@@ -52,6 +52,27 @@ export function isDateAfterCurrentMonth(isoDate: string, today: Date = new Date(
     return Boolean(isoDate) && isoDate > getCurrentMonthEndIsoDate(today);
 }
 
+export type RelativeDeadline = { label: string; tone: 'normal' | 'warning' | 'overdue' };
+
+// Humanized goal deadline: "Due in 30 days" / "Due tomorrow" / "Overdue by 3 days".
+export function formatRelativeDeadline(deadlineIso: string, today: Date = new Date()): RelativeDeadline {
+    const deadline = new Date(deadlineIso + 'T00:00:00');
+    if (Number.isNaN(deadline.getTime())) return { label: `Due ${deadlineIso}`, tone: 'normal' };
+    const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const diffDays = Math.round((deadline.getTime() - startOfToday.getTime()) / 86_400_000);
+
+    if (diffDays < 0) {
+        const days = -diffDays;
+        return { label: `Overdue by ${days} day${days === 1 ? '' : 's'}`, tone: 'overdue' };
+    }
+    if (diffDays === 0) return { label: 'Due today', tone: 'warning' };
+    if (diffDays === 1) return { label: 'Due tomorrow', tone: 'warning' };
+    if (diffDays < 7) return { label: `Due in ${diffDays} days`, tone: 'warning' };
+    if (diffDays <= 90) return { label: `Due in ${diffDays} days`, tone: 'normal' };
+    const months = Math.round(diffDays / 30.44);
+    return { label: `Due in ${months} months`, tone: 'normal' };
+}
+
 export function minIsoDate(a: string, b: string): string {
     if (!a) return b;
     if (!b) return a;
