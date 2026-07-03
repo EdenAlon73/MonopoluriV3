@@ -38,7 +38,7 @@ const DockIconButton = React.forwardRef<HTMLButtonElement, DockItemConfig>(
                 )}
             >
                 <Icon className="h-5 w-5" aria-hidden="true" />
-                <span className="max-w-full truncate text-[10px] font-medium leading-none">{label}</span>
+                <span className="max-w-full truncate text-[10px] font-medium leading-tight tracking-tight">{label}</span>
             </motion.button>
         );
     }
