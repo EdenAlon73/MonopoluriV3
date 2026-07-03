@@ -74,6 +74,7 @@ export function Modal({
     closeOnBackdropClick,
 }: ModalProps) {
     const panelRef = useRef<HTMLDivElement>(null);
+    const titleId = React.useId();
     const mounted = useSyncExternalStore(
         () => () => { },
         () => true,
@@ -130,12 +131,13 @@ export function Modal({
             onClick={shouldCloseOnBackdrop ? onClose : undefined}
             role="dialog"
             aria-modal="true"
-            aria-label={title}
+            aria-labelledby={headerVariant === "default" ? titleId : undefined}
+            aria-label={headerVariant === "default" ? undefined : title}
         >
             <div
                 ref={panelRef}
                 className={cn(
-                    "bg-white rounded-xl shadow-xl w-full overflow-hidden animate-in zoom-in-95 duration-200 outline-none",
+                    "bg-white rounded-card shadow-overlay w-full overflow-hidden animate-in zoom-in-95 duration-200 outline-none",
                     maxWidthClass
                 )}
                 onClick={(e) => e.stopPropagation()}
@@ -143,17 +145,17 @@ export function Modal({
             >
                 <div className={cn(
                     "px-4 py-3 sm:p-4",
-                    headerVariant === "close-only" ? "flex items-center justify-end border-b-0 pb-2" : "flex items-center justify-between border-b"
+                    headerVariant === "close-only" ? "flex items-center justify-end border-b-0 pb-2" : "flex items-center justify-between border-b border-border"
                 )}>
                     {headerVariant === "default" && (
-                        <h3 className="text-lg font-semibold text-gray-900">{title}</h3>
+                        <h3 id={titleId} className="text-lg font-semibold text-ink">{title}</h3>
                     )}
                     <button
                         onClick={onClose}
-                        className="p-1 rounded-full hover:bg-gray-100 transition-colors"
+                        className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-surface-inset transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
                         aria-label="Close"
                     >
-                        <X size={20} className="text-gray-500" />
+                        <X size={20} className="text-ink-secondary" />
                     </button>
                 </div>
                 <div className="p-4 sm:p-6 overflow-y-auto max-h-[80vh] sm:max-h-[82vh]">
