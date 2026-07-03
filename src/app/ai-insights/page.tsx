@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import ReactMarkdown from "react-markdown";
 import { RefreshCw, Send, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -27,6 +28,32 @@ type ChatMessage = { role: "user" | "assistant"; content: string };
 type OpenRouterResponse = {
     choices?: Array<{ message?: { content?: string } }>;
 };
+
+// Assistant replies arrive as markdown (bold, lists, etc.) — render it styled
+// for the bubble instead of showing literal asterisks.
+function AssistantMessage({ content }: { content: string }) {
+    return (
+        <ReactMarkdown
+            components={{
+                p: (props) => <p className="my-1.5 first:mt-0 last:mb-0" {...props} />,
+                strong: (props) => <strong className="font-semibold text-ink" {...props} />,
+                em: (props) => <em className="italic" {...props} />,
+                ul: (props) => <ul className="my-1.5 list-disc space-y-1 pl-4" {...props} />,
+                ol: (props) => <ol className="my-1.5 list-decimal space-y-1 pl-4" {...props} />,
+                li: (props) => <li className="marker:text-ink-muted" {...props} />,
+                h1: (props) => <p className="my-1.5 font-semibold text-ink" {...props} />,
+                h2: (props) => <p className="my-1.5 font-semibold text-ink" {...props} />,
+                h3: (props) => <p className="my-1.5 font-semibold text-ink" {...props} />,
+                a: (props) => <a className="text-brand-600 underline" target="_blank" rel="noreferrer" {...props} />,
+                code: (props) => <code className="rounded bg-white/70 px-1 py-0.5 font-mono text-[0.85em]" {...props} />,
+                pre: (props) => <pre className="my-1.5 overflow-x-auto rounded-lg bg-white/70 p-2 font-mono text-xs" {...props} />,
+                hr: () => <hr className="my-2 border-border" />,
+            }}
+        >
+            {content}
+        </ReactMarkdown>
+    );
+}
 
 export default function AIInsightsPage() {
     const { currentUser, login } = useUser();
@@ -109,25 +136,27 @@ export default function AIInsightsPage() {
             <Card className="flex-1 flex flex-col overflow-hidden">
                 <div className="flex-1 overflow-auto p-4 space-y-4">
                     {messages.map((message, index) => (
-                        <div key={index} className={`flex items-end gap-2 ${message.role === "user" ? "justify-end" : "justify-start"}`}>
+                        <div key={index} className={`flex items-end gap-2 animate-in fade-in slide-in-from-bottom-1 duration-200 motion-reduce:animate-none ${message.role === "user" ? "justify-end" : "justify-start"}`}>
                             {message.role === "assistant" && (
                                 <div className="flex-shrink-0 w-7 h-7 rounded-full bg-brand-50 text-brand-500 flex items-center justify-center" aria-hidden="true">
                                     <Sparkles size={14} />
                                 </div>
                             )}
                             <div
-                                className={`max-w-[80%] px-3.5 py-2.5 text-sm whitespace-pre-wrap ${message.role === "user"
-                                    ? "bg-brand-500 text-white rounded-2xl rounded-br-md"
+                                className={`max-w-[80%] px-3.5 py-2.5 text-sm ${message.role === "user"
+                                    ? "whitespace-pre-wrap bg-brand-500 text-white rounded-2xl rounded-br-md"
                                     : "bg-surface-inset text-ink rounded-2xl rounded-bl-md"
                                     }`}
                             >
-                                {message.content}
+                                {message.role === "assistant"
+                                    ? <AssistantMessage content={message.content} />
+                                    : message.content}
                             </div>
                         </div>
                     ))}
 
                     {loading && (
-                        <div className="flex items-end gap-2 justify-start" role="status" aria-label="Assistant is thinking">
+                        <div className="flex items-end gap-2 justify-start animate-in fade-in duration-200 motion-reduce:animate-none" role="status" aria-label="Assistant is thinking">
                             <div className="flex-shrink-0 w-7 h-7 rounded-full bg-brand-50 text-brand-500 flex items-center justify-center" aria-hidden="true">
                                 <Sparkles size={14} />
                             </div>
