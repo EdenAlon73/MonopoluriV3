@@ -4,7 +4,17 @@
 export const APP_LOCALE = 'en-IE';
 
 export function formatEuro(amount: number): string {
-    return `€${amount.toLocaleString(APP_LOCALE)}`;
+    return `€${amount.toLocaleString(APP_LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+// "€5,794" — whole-euro amounts for stat cards and chart tooltips.
+export function formatEuroRounded(amount: number): string {
+    return new Intl.NumberFormat(APP_LOCALE, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(amount);
+}
+
+// "€5.8K" — compact amounts for chart axis ticks.
+export function formatEuroCompact(amount: number): string {
+    return `€${new Intl.NumberFormat(APP_LOCALE, { notation: 'compact', maximumFractionDigits: 1 }).format(amount)}`;
 }
 
 export function formatSignedEuro(type: 'income' | 'expense', amount: number): string {

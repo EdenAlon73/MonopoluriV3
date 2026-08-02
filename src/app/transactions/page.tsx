@@ -233,17 +233,15 @@ export default function TransactionsPage() {
     const handleEditInManager = (recurrenceId: string) =>
         router.push(`/recurring?edit=${recurrenceId}`);
 
-    // Balance totals only count transactions up to today (future recurring
-    // instances in the current month are excluded).
-    const { totalIncome, totalExpense, net } = useMemo(() => {
-        let income = 0;
-        let expense = 0;
+    // All-time running balance, counting transactions up to today (future
+    // recurring instances in the current month are excluded).
+    const net = useMemo(() => {
+        let balance = 0;
         for (const tx of transactions) {
             if (tx.date > todayIso) continue;
-            if (tx.type === 'income') income += tx.amount;
-            else expense += tx.amount;
+            balance += tx.type === 'income' ? tx.amount : -tx.amount;
         }
-        return { totalIncome: income, totalExpense: expense, net: income - expense };
+        return balance;
     }, [transactions, todayIso]);
 
     const monthOptions = useMemo(() => {
@@ -253,7 +251,21 @@ export default function TransactionsPage() {
     const effectiveSelectedMonthKey = monthOptions.some((option) => option.value === selectedMonthKey)
         ? selectedMonthKey
         : currentMonthKey;
-    
+
+    // Selected-month totals, also excluding scheduled future instances.
+    const { monthIncome, monthExpense, monthSavingsRate } = useMemo(() => {
+        let income = 0;
+        let expense = 0;
+        for (const tx of transactions) {
+            if (!tx.date.startsWith(`${effectiveSelectedMonthKey}-`)) continue;
+            if (tx.date > todayIso) continue;
+            if (tx.type === 'income') income += tx.amount;
+            else expense += tx.amount;
+        }
+        const rate = income > 0 ? Math.round(((income - expense) / income) * 100) : null;
+        return { monthIncome: income, monthExpense: expense, monthSavingsRate: rate };
+    }, [transactions, effectiveSelectedMonthKey, todayIso]);
+
     // Filter by selected month
     const filteredTransactions = useMemo(() => {
         return transactions.filter(t => t.date.startsWith(`${effectiveSelectedMonthKey}-`));
@@ -412,16 +424,22 @@ export default function TransactionsPage() {
             <Card className="md:hidden">
                 <div className="grid grid-cols-3 divide-x divide-border">
                     <div className="px-3 py-4 text-center">
-                        <p className="text-[11px] font-medium text-ink-secondary">Expenses</p>
-                        <p className="mt-1 font-mono text-base font-bold tabular-nums text-ink">{formatEuro(totalExpense)}</p>
+                        <p className="text-[11px] font-medium text-ink-secondary">Net · All time</p>
+                        <p className="mt-1 font-mono text-sm font-bold tabular-nums text-success-600">{formatEuro(net)}</p>
                     </div>
                     <div className="px-3 py-4 text-center">
-                        <p className="text-[11px] font-medium text-ink-secondary">Income</p>
-                        <p className="mt-1 font-mono text-base font-bold tabular-nums text-success-600">{formatEuro(totalIncome)}</p>
+                        <p className="text-[11px] font-medium text-ink-secondary">Saved</p>
+                        <p className={cn(
+                            "mt-1 font-mono text-sm font-bold tabular-nums",
+                            monthSavingsRate === null ? "text-ink-muted" : monthSavingsRate < 0 ? "text-danger-600" : "text-ink"
+                        )}>
+                            {monthSavingsRate === null ? '—' : `${monthSavingsRate}%`}
+                        </p>
                     </div>
                     <div className="px-3 py-4 text-center">
-                        <p className="text-[11px] font-medium text-ink-secondary">Net</p>
-                        <p className="mt-1 font-mono text-base font-bold tabular-nums text-brand-600">{formatEuro(net)}</p>
+                        <p className="text-[11px] font-medium text-ink-secondary">In / Out</p>
+                        <p className="mt-1 font-mono text-xs font-bold tabular-nums text-success-600">{formatEuro(monthIncome)}</p>
+                        <p className="font-mono text-xs font-bold tabular-nums text-ink">{formatEuro(monthExpense)}</p>
                     </div>
                 </div>
             </Card>
@@ -429,16 +447,30 @@ export default function TransactionsPage() {
             {/* Desktop: three stat cards */}
             <div className="hidden md:grid grid-cols-3 gap-6">
                 <Card className="p-5">
-                    <p className="text-sm text-ink-secondary">Total Expenses</p>
-                    <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-ink">{formatEuro(totalExpense)}</p>
+                    <p className="text-sm text-ink-secondary">Net Balance <span className="text-ink-muted">· All time</span></p>
+                    <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-success-600">{formatEuro(net)}</p>
                 </Card>
                 <Card className="p-5">
-                    <p className="text-sm text-ink-secondary">Total Income</p>
-                    <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-success-600">{formatEuro(totalIncome)}</p>
+                    <p className="text-sm text-ink-secondary">Savings Rate <span className="text-ink-muted">· {monthKeyToLabel(effectiveSelectedMonthKey)}</span></p>
+                    <p className={cn(
+                        "mt-2 font-mono text-2xl font-bold tabular-nums",
+                        monthSavingsRate === null ? "text-ink-muted" : monthSavingsRate < 0 ? "text-danger-600" : "text-ink"
+                    )}>
+                        {monthSavingsRate === null ? '—' : `${monthSavingsRate}%`}
+                    </p>
                 </Card>
                 <Card className="p-5">
-                    <p className="text-sm text-ink-secondary">Net Balance</p>
-                    <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-brand-600">{formatEuro(net)}</p>
+                    <p className="text-sm text-ink-secondary">{monthKeyToLabel(effectiveSelectedMonthKey)}</p>
+                    <div className="mt-2 space-y-1.5">
+                        <div className="flex items-baseline justify-between gap-2">
+                            <span className="text-xs text-ink-secondary">Income</span>
+                            <span className="font-mono text-base font-bold tabular-nums text-success-600">{formatEuro(monthIncome)}</span>
+                        </div>
+                        <div className="flex items-baseline justify-between gap-2">
+                            <span className="text-xs text-ink-secondary">Expenses</span>
+                            <span className="font-mono text-base font-bold tabular-nums text-ink">{formatEuro(monthExpense)}</span>
+                        </div>
+                    </div>
                 </Card>
             </div>
 

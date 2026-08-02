@@ -6,13 +6,13 @@ import { Select } from "@/components/ui/Select";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SkeletonChart, SkeletonStatCard } from "@/components/ui/Skeleton";
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, PieChart, Pie } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, PieChart, Pie, AreaChart, Area, ReferenceLine } from 'recharts';
 import { ArrowUpRight, ArrowDownRight, BarChart3 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTransactions } from "@/hooks/useTransactions";
 import { Transaction } from "@/types/transactions";
 import { buildVisibleMonthOptions, getCurrentMonthKey, toLocalIsoDate } from "@/lib/datePolicy";
-import { APP_LOCALE } from "@/lib/format";
+import { APP_LOCALE, formatDayLabel, formatEuroCompact, formatEuroRounded } from "@/lib/format";
 import { CHART_COLORS } from "@/lib/tokens";
 import { resolveCategoryForTransaction } from "@/lib/transactionHelpers";
 import { getCategoryColor } from "@/lib/categoryIcons";
@@ -24,12 +24,14 @@ const CHART_INITIAL_DIMENSION = { width: 1, height: 1 };
 
 interface AnalyticsReport {
     netWorth: number;
-    savingsRate: number;
+    incomeTotal: number;
+    savingsRate: number | null;
     totalSpend: number;
     spendDiff: number;
     trends: { month: string; income: number; expense: number }[];
+    balance: { month: string; balance: number }[];
     spending: { category: string; amount: number; color: string }[];
-    drilldown: { id: string; name: string; amount: number; date: string }[];
+    drilldown: { id: string; name: string; amount: number; date: string; categoryName: string; categoryColor: string }[];
 }
 
 function parseDate(dateStr: string) {
@@ -87,10 +89,12 @@ function buildReport(transactions: Transaction[], timeframe: Timeframe, today: D
     if (pastTransactions.length === 0) {
         return {
             netWorth: 0,
-            savingsRate: 0,
+            incomeTotal: 0,
+            savingsRate: null,
             totalSpend: 0,
             spendDiff: 0,
             trends: [],
+            balance: [],
             spending: [],
             drilldown: [],
         };
@@ -104,10 +108,12 @@ function buildReport(transactions: Transaction[], timeframe: Timeframe, today: D
     if (slice.length === 0) {
         return {
             netWorth: 0,
-            savingsRate: 0,
+            incomeTotal: 0,
+            savingsRate: null,
             totalSpend: 0,
             spendDiff: 0,
             trends: [],
+            balance: [],
             spending: [],
             drilldown: [],
         };
@@ -117,7 +123,7 @@ function buildReport(transactions: Transaction[], timeframe: Timeframe, today: D
     const expenseTotal = slice.filter(t => t.type === 'expense').reduce((sum, t) => sum + t.amount, 0);
 
     const netWorth = incomeTotal - expenseTotal;
-    const savingsRate = incomeTotal > 0 ? Math.max(0, Math.round(((incomeTotal - expenseTotal) / incomeTotal) * 100)) : 0;
+    const savingsRate = incomeTotal > 0 ? Math.round(((incomeTotal - expenseTotal) / incomeTotal) * 100) : null;
     const totalSpend = expenseTotal;
 
     // Spend diff vs previous equivalent period
@@ -165,6 +171,27 @@ function buildReport(transactions: Transaction[], timeframe: Timeframe, today: D
         expense: vals.expense,
     }));
 
+    // Cumulative balance: the opening balance is everything before the visible
+    // window (since the data cutoff), so the line reflects the true running
+    // balance rather than net-within-window.
+    const openingBalance = pastTransactions.reduce((sum, t) => {
+        if (parseDate(t.date) >= trendStart) return sum;
+        return sum + (t.type === 'income' ? t.amount : -t.amount);
+    }, 0);
+
+    let running = openingBalance;
+    const balance = trends.map(({ month, income, expense }) => {
+        running += income - expense;
+        return { month, balance: running };
+    });
+
+    // Anchor at the prior month's closing balance so single-month timeframes
+    // draw a line (opening → closing) instead of a lone dot.
+    if (range.start && pastTransactions.some(t => parseDate(t.date) < trendStart)) {
+        const prevMonth = new Date(trendStart.getFullYear(), trendStart.getMonth() - 1, 1);
+        balance.unshift({ month: formatMonth(prevMonth), balance: openingBalance });
+    }
+
     // Spending by category (expenses only). Colors come from the app-wide
     // category palette so pie slices match the badges on the transactions list.
     const expenseByCategory = new Map<string, { name: string; amount: number; color: string }>();
@@ -188,26 +215,33 @@ function buildReport(transactions: Transaction[], timeframe: Timeframe, today: D
         .filter(t => t.type === 'expense')
         .sort((a, b) => b.amount - a.amount)
         .slice(0, 6)
-        .map(t => ({
-            id: t.id,
-            name: t.name,
-            amount: t.amount,
-            date: t.date,
-        }));
+        .map(t => {
+            const resolved = resolveCategoryForTransaction({
+                type: 'expense',
+                categoryId: t.categoryId,
+                categoryName: t.categoryName,
+            });
+            return {
+                id: t.id,
+                name: t.name,
+                amount: t.amount,
+                date: t.date,
+                categoryName: resolved.name,
+                categoryColor: getCategoryColor(resolved.id),
+            };
+        });
 
     return {
         netWorth,
+        incomeTotal,
         savingsRate,
         totalSpend,
         spendDiff,
         trends,
+        balance,
         spending,
         drilldown,
     };
-}
-
-function formatCurrency(value: number) {
-    return new Intl.NumberFormat(APP_LOCALE, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(value);
 }
 
 export default function AnalyticsPage() {
@@ -276,11 +310,13 @@ export default function AnalyticsPage() {
 
             {loading ? (
                 <div className="space-y-6">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <SkeletonStatCard />
                         <SkeletonStatCard />
                         <SkeletonStatCard />
                         <SkeletonStatCard />
                     </div>
+                    <SkeletonChart />
                     <SkeletonChart />
                 </div>
             ) : !hasData ? (
@@ -292,24 +328,33 @@ export default function AnalyticsPage() {
             ) : (
                 <>
                     {/* Metrics Cards */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
                         <Card className="p-4 sm:p-5">
                             <p className="text-sm text-ink-secondary">Net Balance</p>
-                            <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-ink">{formatCurrency(report.netWorth)}</p>
+                            <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-ink">{formatEuroRounded(report.netWorth)}</p>
                         </Card>
                         <Card className="p-4 sm:p-5">
-                            <p className="text-sm text-ink-secondary">Savings Rate</p>
-                            <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-ink">{report.savingsRate}%</p>
-                            <div className="w-full bg-surface-inset rounded-full h-1.5 mt-2">
-                                <div className="bg-brand-500 h-1.5 rounded-full" style={{ width: `${Math.min(report.savingsRate, 100)}%` }}></div>
-                            </div>
+                            <p className="text-sm text-ink-secondary">Income</p>
+                            <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-success-600">{formatEuroRounded(report.incomeTotal)}</p>
                         </Card>
                         <Card className="p-4 sm:p-5">
                             <p className="text-sm text-ink-secondary">Total Spend</p>
-                            <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-ink">{formatCurrency(report.totalSpend)}</p>
+                            <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-ink">{formatEuroRounded(report.totalSpend)}</p>
                             <div className={cn("flex items-center text-xs mt-1", report.spendDiff > 0 ? "text-danger-600" : "text-success-600")}>
                                 {report.spendDiff > 0 ? <ArrowUpRight size={14} className="mr-1" /> : <ArrowDownRight size={14} className="mr-1" />}
-                                <span>{formatCurrency(Math.abs(report.spendDiff))} vs previous period</span>
+                                <span>{formatEuroRounded(Math.abs(report.spendDiff))} vs previous period</span>
+                            </div>
+                        </Card>
+                        <Card className="p-4 sm:p-5">
+                            <p className="text-sm text-ink-secondary">Savings Rate</p>
+                            <p className={cn(
+                                "mt-2 font-mono text-2xl font-bold tabular-nums",
+                                report.savingsRate === null ? "text-ink-muted" : report.savingsRate < 0 ? "text-danger-600" : "text-ink"
+                            )}>
+                                {report.savingsRate === null ? '—' : `${report.savingsRate}%`}
+                            </p>
+                            <div className="w-full bg-surface-inset rounded-full h-1.5 mt-2">
+                                <div className="bg-brand-500 h-1.5 rounded-full" style={{ width: `${Math.min(Math.max(report.savingsRate ?? 0, 0), 100)}%` }}></div>
                             </div>
                         </Card>
                     </div>
@@ -324,9 +369,10 @@ export default function AnalyticsPage() {
                                 <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
                                     <BarChart data={report.trends} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
                                         <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: CHART_COLORS.axis }} />
-                                        <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: CHART_COLORS.axis }} tickFormatter={(val) => `€${val}`} />
+                                        <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: CHART_COLORS.axis }} tickFormatter={(val) => formatEuroCompact(Number(val))} />
                                         <Tooltip
                                             cursor={{ fill: CHART_COLORS.cursor }}
+                                            formatter={(value) => formatEuroRounded(Number(value ?? 0))}
                                             contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
                                         />
                                         <Bar dataKey="income" fill={CHART_COLORS.income} radius={[4, 4, 0, 0]} name="Income" />
@@ -356,12 +402,13 @@ export default function AnalyticsPage() {
                                                     outerRadius={80}
                                                     paddingAngle={5}
                                                     dataKey="amount"
+                                                    nameKey="category"
                                                 >
                                                     {report.spending.map((entry, index) => (
                                                         <Cell key={`cell-${index}`} fill={entry.color} />
                                                     ))}
                                                 </Pie>
-                                                <Tooltip formatter={(val?: number) => formatCurrency(val ?? 0)} />
+                                                <Tooltip formatter={(val?: number) => formatEuroRounded(val ?? 0)} />
                                             </PieChart>
                                         </ResponsiveContainer>
                                         <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 mt-4 text-xs max-h-[200px] overflow-y-auto px-2">
@@ -369,7 +416,7 @@ export default function AnalyticsPage() {
                                                 <div key={item.category} className="flex items-center gap-1.5 min-w-0">
                                                     <div className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: item.color }} />
                                                     <span className="text-ink-secondary truncate flex-shrink min-w-0">{item.category}</span>
-                                                    <span className="font-medium whitespace-nowrap ml-auto">{formatCurrency(item.amount)}</span>
+                                                    <span className="font-medium whitespace-nowrap ml-auto">{formatEuroRounded(item.amount)}</span>
                                                 </div>
                                             ))}
                                         </div>
@@ -378,6 +425,41 @@ export default function AnalyticsPage() {
                             </CardContent>
                         </Card>
                     </div>
+
+                    {/* Balance Over Time */}
+                    <Card className="min-w-0">
+                        <CardHeader>
+                            <CardTitle>Balance Over Time</CardTitle>
+                        </CardHeader>
+                        <CardContent className="h-[260px] min-w-0">
+                            <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={CHART_INITIAL_DIMENSION}>
+                                <AreaChart data={report.balance} margin={{ top: 20, right: 30, left: 0, bottom: 0 }}>
+                                    <defs>
+                                        <linearGradient id="balanceFill" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="0%" stopColor={CHART_COLORS.brand} stopOpacity={0.25} />
+                                            <stop offset="100%" stopColor={CHART_COLORS.brand} stopOpacity={0} />
+                                        </linearGradient>
+                                    </defs>
+                                    <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: CHART_COLORS.axis }} />
+                                    <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: CHART_COLORS.axis }} tickFormatter={(val) => formatEuroCompact(Number(val))} />
+                                    <ReferenceLine y={0} stroke={CHART_COLORS.cursor} />
+                                    <Tooltip
+                                        formatter={(value) => [formatEuroRounded(Number(value ?? 0)), 'Balance']}
+                                        contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                                    />
+                                    <Area
+                                        type="monotone"
+                                        dataKey="balance"
+                                        stroke={CHART_COLORS.brand}
+                                        strokeWidth={2}
+                                        fill="url(#balanceFill)"
+                                        dot={{ r: 3, fill: CHART_COLORS.brand, strokeWidth: 0 }}
+                                        activeDot={{ r: 4 }}
+                                    />
+                                </AreaChart>
+                            </ResponsiveContainer>
+                        </CardContent>
+                    </Card>
 
                     {/* Drilldown */}
                     <Card>
@@ -393,9 +475,14 @@ export default function AnalyticsPage() {
                                         <div key={item.id} className="flex items-center justify-between border-b border-border/60 pb-2 last:border-0 last:pb-0">
                                             <div>
                                                 <p className="text-sm font-medium text-ink">{item.name}</p>
-                                                <p className="text-xs text-ink-secondary">{item.date}</p>
+                                                <p className="flex items-center gap-1.5 text-xs text-ink-secondary">
+                                                    <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: item.categoryColor }} />
+                                                    <span>{item.categoryName}</span>
+                                                    <span className="text-ink-muted">·</span>
+                                                    <span>{formatDayLabel(item.date)}</span>
+                                                </p>
                                             </div>
-                                            <span className="font-mono text-sm font-semibold tabular-nums text-ink">{formatCurrency(item.amount)}</span>
+                                            <span className="font-mono text-sm font-semibold tabular-nums text-ink">{formatEuroRounded(item.amount)}</span>
                                         </div>
                                     ))}
                                 </div>
