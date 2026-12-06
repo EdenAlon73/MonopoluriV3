@@ -41,6 +41,19 @@ service cloud.firestore {
       allow read, write: if isAllowedUser();
     }
 
+    // Investments learning game (Eden vs. Sivan)
+    match /investSeasons/{seasonId} {
+      allow read, write: if isAllowedUser();
+    }
+
+    match /investPlayers/{playerDocId} {
+      allow read, write: if isAllowedUser();
+    }
+
+    match /investTurnDecisions/{decisionId} {
+      allow read, write: if isAllowedUser();
+    }
+
     // No {document=**} fallback: any other collection is denied by default.
   }
 }

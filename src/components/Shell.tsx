@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import { Wallet, Target, BarChart3, Sparkles, Settings, Receipt, RotateCw } from 'lucide-react';
+import { Wallet, Target, BarChart3, Sparkles, Settings, Receipt, RotateCw, TrendingUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useUser } from '@/contexts/UserContext';
 import { useTransactions } from '@/hooks/useTransactions';
@@ -103,6 +103,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     const navItems = useMemo(() => [
         { icon: Wallet, label: 'Transactions', href: '/transactions' },
         { icon: Target, label: 'Goals', href: '/goals' },
+        { icon: TrendingUp, label: 'Invest', href: '/invest' },
         { icon: BarChart3, label: 'Analytics', href: '/analytics' },
         { icon: Sparkles, label: 'AI Insights', href: '/ai-insights' },
     ], []);
@@ -160,7 +161,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
                 {navMounted && (
                     <Dock
-                        className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-2rem)] sm:w-auto"
+                        className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-1rem)] sm:w-auto"
                         items={dockItems}
                     />
                 )}

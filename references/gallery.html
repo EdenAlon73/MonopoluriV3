@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MonopoluriV3 — Investments UI Reference Board</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --inset: #eef0f4;
+      --border: #e3e6ec;
+      --border-strong: #cdd3de;
+      --ink: #23272f;
+      --ink-secondary: #5b6472;
+      --brand: #0073ea;
+      --brand-soft: #eef6ff;
+      --green: #059669;
+      --green-soft: #ecfdf5;
+      --radius-card: 16px;
+      --radius-pill: 10px;
+      --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.06);
+      --shadow-hover: 0 8px 20px rgba(16, 24, 40, 0.09);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Manrope", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .header-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 18px 24px 16px;
+    }
+
+    .title-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      color: var(--ink-secondary);
+      font-size: 13px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .pill-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .pill {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-secondary);
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .pill:hover {
+      border-color: var(--border-strong);
+      color: var(--ink);
+    }
+
+    .pill.active {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: #fff;
+    }
+
+    .right-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    select, input[type="search"] {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--ink);
+      padding: 6px 10px;
+      border-radius: var(--radius-pill);
+      font-size: 12.5px;
+      outline: none;
+    }
+
+    input[type="search"]:focus, select:focus {
+      border-color: var(--brand);
+      background: var(--surface);
+    }
+
+    main {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    .stats-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      font-size: 13px;
+      color: var(--ink-secondary);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      overflow: hidden;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      cursor: pointer;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-hover);
+      border-color: var(--border-strong);
+    }
+
+    .thumb-wrap {
+      background: var(--inset);
+      height: 360px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .thumb-wrap img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+    }
+
+    .top-pick-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: var(--brand);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      letter-spacing: 0.01em;
+    }
+
+    .card-body {
+      padding: 14px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+    }
+
+    .card-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+    }
+
+    .app-name {
+      font-weight: 700;
+      color: var(--brand);
+    }
+
+    .tags {
+      display: flex;
+      gap: 4px;
+    }
+
+    .tag {
+      background: var(--inset);
+      color: var(--ink-secondary);
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .tag.light { background: var(--green-soft); color: var(--green); }
+    .tag.dark { background: #1f2430; color: #e5e7eb; }
+
+    .card-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      margin: 0;
+      color: var(--ink);
+    }
+
+    .card-notes {
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+      margin: 0;
+    }
+
+    /* Lightbox */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 20, 30, 0.86);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 24px;
+    }
+
+    .lightbox.open { display: flex; }
+
+    .lightbox-panel {
+      background: var(--surface);
+      border-radius: 18px;
+      max-width: 1160px;
+      width: 100%;
+      max-height: 92vh;
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+
+    @media (max-width: 860px) {
+      .lightbox-panel { grid-template-columns: 1fr; max-height: 94vh; overflow-y: auto; }
+    }
+
+    .lightbox-media {
+      background: #11151d;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      min-height: 420px;
+      max-height: 92vh;
+      position: relative;
+    }
+
+    .lightbox-media img {
+      max-width: 100%;
+      max-height: 84vh;
+      object-fit: contain;
+      border-radius: 10px;
+    }
+
+    .lightbox-info {
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      border-left: 1px solid var(--border);
+    }
+
+    .lb-close {
+      align-self: flex-end;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--ink);
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    .lb-path {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      background: var(--inset);
+      padding: 8px 10px;
+      border-radius: 8px;
+      word-break: break-all;
+      color: var(--ink-secondary);
+    }
+
+    .lb-nav {
+      margin-top: auto;
+      display: flex;
+      gap: 8px;
+    }
+
+    .lb-nav button {
+      flex: 1;
+      padding: 9px 12px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .lb-nav button:hover { background: var(--inset); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="title-row">
+        <div>
+          <h1>Investments UI Reference Board</h1>
+          <div class="subtitle">38 curated late-2026 UI references from leading investing apps &amp; neobanks — organized for MonopoluriV3</div>
+        </div>
+        <div class="subtitle">Tip: Click any card to inspect full-res · Use ← / → / Esc in lightbox</div>
+      </div>
+      <div class="controls">
+        <div class="pill-group" id="categoryPills"></div>
+        <div class="right-controls">
+          <select id="themeFilter">
+            <option value="all">Theme: All</option>
+            <option value="light">Light Mode (Monopoluri match)</option>
+            <option value="dark">Dark Mode</option>
+          </select>
+          <select id="layoutFilter">
+            <option value="all">Form Factor: All</option>
+            <option value="mobile">Mobile</option>
+            <option value="tablet">Tablet / Desktop</option>
+          </select>
+          <input type="search" id="searchInput" placeholder="Search app or pattern..." />
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="stats-bar">
+      <span id="countLabel"></span>
+      <span id="hintLabel">Prioritize "Top Match" badges for light-mode visual alignment with MonopoluriV3</span>
+    </div>
+    <div class="grid" id="grid"></div>
+  </main>
+
+  <div class="lightbox" id="lightbox">
+    <div class="lightbox-panel" onclick="event.stopPropagation()">
+      <div class="lightbox-media">
+        <img id="lbImg" src="" alt="" />
+      </div>
+      <div class="lightbox-info">
+        <button class="lb-close" id="lbClose" title="Close (Esc)">×</button>
+        <div class="card-meta">
+          <span class="app-name" id="lbApp"></span>
+          <div class="tags" id="lbTags"></div>
+        </div>
+        <h2 style="margin:0;font-size:18px" id="lbTitle"></h2>
+        <p style="margin:0;font-size:13.5px;color:var(--ink-secondary)" id="lbNotes"></p>
+        <div class="lb-path" id="lbPath"></div>
+        <div class="lb-nav">
+          <button id="lbPrev">← Previous</button>
+          <button id="lbNext">Next →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const CATEGORIES = [
+      { id: "all", label: "All (38)" },
+      { id: "01-portfolio-overview", label: "Portfolio Overview" },
+      { id: "02-stock-detail-and-analysis", label: "Stock Detail & Analysis" },
+      { id: "03-add-remove-funds-and-trading", label: "Add/Remove Funds & Trade" },
+      { id: "04-market-and-discovery", label: "Market & Discovery" },
+      { id: "05-bank-and-invest-integration", label: "Bank + Invest Integration" },
+    ];
+
+    const ITEMS = [
+      // 01 Portfolio Overview
+      { cat: "01-portfolio-overview", file: "copilot-investments-overview-mobile.jpg", app: "Copilot Money", theme: "light", layout: "mobile", top: true, title: "Investments Overview + Top Movers", notes: "Closest aesthetic match to MonopoluriV3: brand-blue header, clean balance card with live estimate, smooth area chart (1W–1Y), horizontal 'Your top movers today' mini sparklines, and grouped accounts." },
+      { cat: "01-portfolio-overview", file: "monarch-portfolio-vs-sp500-tablet.jpg", app: "Monarch Money", theme: "light", layout: "tablet", top: true, title: "Desktop Portfolio vs. S&P 500", notes: "Gold-standard desktop/tablet light-mode portfolio layout: '+ Add Holding' CTA, dual-line Portfolio vs. S&P 500 chart, and clean holdings table with Price, Quantity, Value, Weight & 3M return." },
+      { cat: "01-portfolio-overview", file: "monarch-portfolio-vs-sp500-mobile.jpg", app: "Monarch Money", theme: "light", layout: "mobile", top: false, title: "Mobile Portfolio vs. Benchmark", notes: "Clean mobile adaptation comparing portfolio % return directly against S&P 500 across 1W–1Y intervals." },
+      { cat: "01-portfolio-overview", file: "wealthsimple-holdings-list-mobile.jpg", app: "Wealthsimple", theme: "light", layout: "mobile", top: true, title: "Asset-Class Filtered Holdings List", notes: "Ultra-calm light-mode Holdings list with filter chips (Stocks, ETFs, Crypto, CAD, USD), share quantities, total value, and green/red unrealized P&L." },
+      { cat: "01-portfolio-overview", file: "public-portfolio-dashboard-tablet.jpg", app: "Public.com", theme: "light", layout: "tablet", top: true, title: "Multi-Mode Portfolio Chart & Positions", notes: "Crisp editorial typography with segmented chart views (Holdings | Returns | Account value | Allocation), Buying Power bar, and scannable positions." },
+      { cat: "01-portfolio-overview", file: "freetrade-portfolio-chart-mobile.jpg", app: "Freetrade", theme: "light", layout: "mobile", top: false, title: "Portfolio Curve + Asset Type Tabs", notes: "Account selector badge, total value & gain, clean area line chart (1D–MAX), and segmented tabs (Shares | Treasury | Funds)." },
+      { cat: "01-portfolio-overview", file: "freetrade-portfolio-sidebar-tablet.jpg", app: "Freetrade", theme: "light", layout: "tablet", top: false, title: "Two-Column Sidebar + Portfolio", notes: "Left navigation rail paired with portfolio chart and holdings — directly parallels MonopoluriV3's responsive Shell layout." },
+      { cat: "01-portfolio-overview", file: "fidelity-positions-table-mobile.jpg", app: "Fidelity", theme: "light", layout: "mobile", top: false, title: "Multi-Account Positions Table", notes: "Compact, information-dense holdings table showing Symbol, Last price, daily change, and Total Gain/Loss grouped by account." },
+      { cat: "01-portfolio-overview", file: "copilot-investments-benchmark-tablet.jpg", app: "Copilot Money", theme: "dark", layout: "tablet", top: false, title: "Tablet Investments & Benchmarks", notes: "Multi-column tablet layout combining portfolio chart, holdings breakdown, and benchmark tracking." },
+      { cat: "01-portfolio-overview", file: "robinhood-portfolio-allocation-mobile.jpg", app: "Robinhood", theme: "dark", layout: "mobile", top: false, title: "Donut Allocation Breakdown", notes: "Clean ring/donut allocation visualization with centered balance and color-coded asset class breakdown." },
+      { cat: "01-portfolio-overview", file: "trading212-portfolio-cash-split-mobile.jpg", app: "Trading 212", theme: "dark", layout: "mobile", top: false, title: "Invested vs. Cash Split Cards", notes: "Explicit horizontal KPI cards separating Invested balance, uninvested Cash, and Spending Pot right below total portfolio value." },
+
+      // 02 Stock Detail & Analysis
+      { cat: "02-stock-detail-and-analysis", file: "public-stock-detail-metrics-mobile.jpg", app: "Public.com", theme: "light", layout: "mobile", top: true, title: "Stock Detail + Fundamental Chart Tabs", notes: "Switch chart directly between Price, Market cap, P/E ratio, and Revenue multiple; clean 'Your position' tiles and floating Buying Power + Trade bar." },
+      { cat: "02-stock-detail-and-analysis", file: "public-stock-detail-tablet.jpg", app: "Public.com", theme: "light", layout: "tablet", top: false, title: "Wide-Screen Stock Detail", notes: "Tablet/desktop spacing and hierarchy for a single stock's chart, range selector, and position cards." },
+      { cat: "02-stock-detail-and-analysis", file: "fidelity-performance-benchmarks-tablet.jpg", app: "Fidelity", theme: "light", layout: "tablet", top: true, title: "Balances, Performance vs. Benchmarks & Allocation", notes: "Masterclass in calm light-mode analytics: settled vs. available cash, trade activity feed, benchmark comparison table (1D–All), and asset allocation donut." },
+      { cat: "02-stock-detail-and-analysis", file: "traderepublic-minimal-stock-chart-mobile.jpg", app: "Trade Republic", theme: "light", layout: "mobile", top: false, title: "Ultra-Minimal Price Chart", notes: "Pure Swiss minimalism: brand icon, bold price + delta, compact 1T–Max range selector, and crisp zero-clutter line chart." },
+      { cat: "02-stock-detail-and-analysis", file: "freetrade-asset-detail-buy-sell-tablet.jpg", app: "Freetrade", theme: "light", layout: "tablet", top: false, title: "Asset Detail with Buy/Sell Actions", notes: "Desktop/tablet asset view with clean performance chart, timeframe selector, and clear side-by-side BUY / SELL buttons." },
+      { cat: "02-stock-detail-and-analysis", file: "public-yield-projection-bars-mobile.jpg", app: "Public.com", theme: "light", layout: "mobile", top: false, title: "Multi-Year Growth Projection Bars", notes: "Clean bar-chart pattern for projecting account/yield growth across future years (2026–2030) with estimated annual income." },
+      { cat: "02-stock-detail-and-analysis", file: "trading212-stock-detail-position-mobile.jpg", app: "Trading 212", theme: "dark", layout: "mobile", top: false, title: "Stock Chart + Your Investment Card", notes: "Smooth gradient area chart, 24/5 market hours badge, and a dedicated 'Your investment' card anchored directly under the chart." },
+      { cat: "02-stock-detail-and-analysis", file: "tradingview-technical-chart-mobile.jpg", app: "TradingView", theme: "dark", layout: "mobile", top: false, title: "Pro Candlestick & Technical Analysis", notes: "Industry benchmark for an optional 'Advanced / Candlestick' chart mode with volume histogram and indicators." },
+
+      // 03 Add/Remove Funds & Trading
+      { cat: "03-add-remove-funds-and-trading", file: "cashapp-buy-stock-presets-mobile.jpg", app: "Cash App", theme: "light", layout: "mobile", top: true, title: "Quick-Preset Buy Stock Sheet", notes: "Lowest-friction buy sheet: order-type dropdown (One-Time / Auto), preset dollar chips ($1, $10, $20, $50, $100, custom), and clear primary CTA." },
+      { cat: "03-add-remove-funds-and-trading", file: "cashapp-buy-sell-performance-mobile.jpg", app: "Cash App", theme: "light", layout: "mobile", top: false, title: "Buy / Sell Pills + Performance Card", notes: "Clean asset header, simple chart, prominent Buy / Sell pill actions, and plain-English 'My performance' gain summary." },
+      { cat: "03-add-remove-funds-and-trading", file: "fidelity-buy-order-keypad-mobile.jpg", app: "Fidelity", theme: "light", layout: "mobile", top: false, title: "Brokerage Order Entry Keypad", notes: "Clear trade ticket showing ticker, MARKET order badge, Shares/Dollars input, inline Estimated Cost + Available to Trade, and Review CTA." },
+      { cat: "03-add-remove-funds-and-trading", file: "fidelity-recurring-invest-confirm-mobile.jpg", app: "Fidelity", theme: "light", layout: "mobile", top: false, title: "Recurring Investment Confirmation", notes: "Crisp confirmation card for scheduled recurring buys — maps cleanly to MonopoluriV3's existing Recurring module." },
+      { cat: "03-add-remove-funds-and-trading", file: "monzo-investments-add-withdraw-mobile.jpg", app: "Monzo", theme: "light", layout: "mobile", top: true, title: "Neobank Pot: Withdraw & Add Money", notes: "Great reference for pairing Withdraw / Add money buttons with a goal progress bar and a Stocks & Shares ISA card inside a banking app." },
+      { cat: "03-add-remove-funds-and-trading", file: "wealthsimple-cash-add-transfer-mobile.jpg", app: "Wealthsimple", theme: "light", layout: "mobile", top: false, title: "Funding Action Strip (Add / Transfer)", notes: "Clean light-mode funding actions (Add, Transfer, Pay) positioned directly beneath balance with transfer history below." },
+      { cat: "03-add-remove-funds-and-trading", file: "revolut-stocks-trade-deposit-withdraw-mobile.jpg", app: "Revolut", theme: "dark", layout: "mobile", top: false, title: "Circular Trade / Add / Withdraw Cluster", notes: "Iconic neobank action row (Trade, Add money, Withdraw, More) directly below portfolio total and above ETF holdings." },
+      { cat: "03-add-remove-funds-and-trading", file: "trading212-deposit-move-withdraw-cash-mobile.jpg", app: "Trading 212", theme: "dark", layout: "mobile", top: false, title: "Cash Funding & Multi-Currency Panel", notes: "Dedicated Deposit / Move cash / Withdraw buttons with multi-currency uninvested cash balances (GBP, USD, EUR)." },
+
+      // 04 Market & Discovery
+      { cat: "04-market-and-discovery", file: "fidelity-markets-bar-plus-portfolio-mobile.jpg", app: "Fidelity", theme: "light", layout: "mobile", top: true, title: "Compact Markets Bar + Portfolio", notes: "Cleanest way to surface live market context (DJIA, NASDAQ, S&P 500) right above personal portfolio performance without clutter." },
+      { cat: "04-market-and-discovery", file: "freetrade-discover-market-mobile.jpg", app: "Freetrade", theme: "light", layout: "mobile", top: false, title: "Clean Light-Mode Market Discovery", notes: "Search input, Recently Viewed cards with mini sparklines, Spotlight banner, and Popular This Week list." },
+      { cat: "04-market-and-discovery", file: "freetrade-discover-market-tablet.jpg", app: "Freetrade", theme: "light", layout: "tablet", top: false, title: "Tablet/Desktop Discover + Curated Portfolios", notes: "Wide-screen Discover view combining search, ready-made portfolios, and trending tickers." },
+      { cat: "04-market-and-discovery", file: "robinhood-market-indices-movers-tablet.jpg", app: "Robinhood", theme: "dark", layout: "tablet", top: false, title: "Split-Pane Market Indices & Top Movers", notes: "Desktop/tablet market dashboard: category filter pills, index cards (S&P 500, Nasdaq, BTC), Top Movers list, and side-by-side chart." },
+      { cat: "04-market-and-discovery", file: "tradingview-watchlist-indices-sparklines-mobile.jpg", app: "TradingView", theme: "dark", layout: "mobile", top: false, title: "Watchlist & Indices with Sparklines", notes: "Scannable grouped list separating Indices and Watchlist stocks with inline color-coded sparklines, prices, and % deltas." },
+      { cat: "04-market-and-discovery", file: "tradingview-market-news-feed-mobile.jpg", app: "TradingView", theme: "dark", layout: "mobile", top: false, title: "Categorized Market News Feed", notes: "Clean news stream filtered by Top stories / Stocks / ETFs / Crypto with inline ticker badges." },
+
+      // 05 Bank + Invest Integration
+      { cat: "05-bank-and-invest-integration", file: "sofi-unified-bank-and-invest-tablet.jpg", app: "SoFi", theme: "light", layout: "tablet", top: true, title: "Unified Bank + Invest + Net Worth Home", notes: "Best blueprint for MonopoluriV3's overview: Banking card, Invest card with daily gain, Spending pace chart, and Net Worth timeline in one view." },
+      { cat: "05-bank-and-invest-integration", file: "sofi-invest-home-mobile.jpg", app: "SoFi", theme: "light", layout: "mobile", top: false, title: "Dedicated Invest Tab inside Bank App", notes: "Clean light-mode Invest tab displaying total invested balance, smooth performance chart, and individual investment account cards." },
+      { cat: "05-bank-and-invest-integration", file: "cashapp-money-hub-cash-savings-stocks-mobile.jpg", app: "Cash App", theme: "light", layout: "mobile", top: true, title: "Money Hub: Cash + Savings + Stocks", notes: "Stacked cards uniting Cash balance (with Add money / Withdraw), Savings goal progress, and Stocks summary with inline sparkline." },
+      { cat: "05-bank-and-invest-integration", file: "monarch-accounts-net-worth-tablet.jpg", app: "Monarch Money", theme: "light", layout: "tablet", top: false, title: "Net Worth & Account Category Tabs", notes: "Top filter strip (Net Worth | Cash | Investments | Real Estate | Loans) over a unified net worth curve and grouped accounts." },
+      { cat: "05-bank-and-invest-integration", file: "robinhood-banking-net-worth-mobile.jpg", app: "Robinhood Banking", theme: "dark", layout: "mobile", top: false, title: "Combined Net Worth (Assets vs. Liabilities)", notes: "Clean net-worth timeline splitting total Assets and Liabilities right below the chart." },
+    ];
+
+    let activeCat = "all";
+    let filtered = [...ITEMS];
+    let currentIdx = 0;
+
+    const pillsEl = document.getElementById("categoryPills");
+    const gridEl = document.getElementById("grid");
+    const themeEl = document.getElementById("themeFilter");
+    const layoutEl = document.getElementById("layoutFilter");
+    const searchEl = document.getElementById("searchInput");
+    const countEl = document.getElementById("countLabel");
+
+    function renderPills() {
+      pillsEl.innerHTML = "";
+      CATEGORIES.forEach(c => {
+        const btn = document.createElement("button");
+        btn.className = "pill" + (activeCat === c.id ? " active" : "");
+        btn.textContent = c.label;
+        btn.onclick = () => { activeCat = c.id; renderPills(); renderGrid(); };
+        pillsEl.appendChild(btn);
+      });
+    }
+
+    function renderGrid() {
+      const theme = themeEl.value;
+      const layout = layoutEl.value;
+      const q = searchEl.value.trim().toLowerCase();
+
+      filtered = ITEMS.filter(it => {
+        if (activeCat !== "all" && it.cat !== activeCat) return false;
+        if (theme !== "all" && it.theme !== theme) return false;
+        if (layout !== "all" && it.layout !== layout) return false;
+        if (q && !(`${it.app} ${it.title} ${it.notes} ${it.cat}`).toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      countEl.textContent = `Showing ${filtered.length} of ${ITEMS.length} references`;
+      gridEl.innerHTML = "";
+
+      filtered.forEach((it, idx) => {
+        const path = `investments-ui/${it.cat}/${it.file}`;
+        const card = document.createElement("article");
+        card.className = "card";
+        card.onclick = () => openLightbox(idx);
+        card.innerHTML = `
+          <div class="thumb-wrap">
+            ${it.top ? '<span class="top-pick-badge">Top Match</span>' : ''}
+            <img src="${path}" alt="${it.app} — ${it.title}" loading="lazy" />
+          </div>
+          <div class="card-body">
+            <div class="card-meta">
+              <span class="app-name">${it.app}</span>
+              <div class="tags">
+                <span class="tag ${it.theme}">${it.theme}</span>
+                <span class="tag">${it.layout === 'tablet' ? 'desktop/tablet' : 'mobile'}</span>
+              </div>
+            </div>
+            <h3 class="card-title">${it.title}</h3>
+            <p class="card-notes">${it.notes}</p>
+          </div>
+        `;
+        gridEl.appendChild(card);
+      });
+    }
+
+    const lb = document.getElementById("lightbox");
+    function openLightbox(idx) {
+      currentIdx = idx;
+      const it = filtered[idx];
+      if (!it) return;
+      const path = `investments-ui/${it.cat}/${it.file}`;
+      document.getElementById("lbImg").src = path;
+      document.getElementById("lbApp").textContent = it.app;
+      document.getElementById("lbTitle").textContent = it.title;
+      document.getElementById("lbNotes").textContent = it.notes;
+      document.getElementById("lbPath").textContent = `references/${path}`;
+      document.getElementById("lbTags").innerHTML = `
+        <span class="tag ${it.theme}">${it.theme}</span>
+        <span class="tag">${it.layout === 'tablet' ? 'desktop/tablet' : 'mobile'}</span>
+      `;
+      lb.classList.add("open");
+    }
+
+    function closeLightbox() { lb.classList.remove("open"); }
+    function stepLightbox(delta) {
+      if (!filtered.length) return;
+      currentIdx = (currentIdx + delta + filtered.length) % filtered.length;
+      openLightbox(currentIdx);
+    }
+
+    lb.onclick = closeLightbox;
+    document.getElementById("lbClose").onclick = closeLightbox;
+    document.getElementById("lbPrev").onclick = () => stepLightbox(-1);
+    document.getElementById("lbNext").onclick = () => stepLightbox(1);
+
+    window.addEventListener("keydown", e => {
+      if (!lb.classList.contains("open")) return;
+      if (e.key === "Escape") closeLightbox();
+      if (e.key === "ArrowLeft") stepLightbox(-1);
+      if (e.key === "ArrowRight") stepLightbox(1);
+    });
+
+    themeEl.onchange = renderGrid;
+    layoutEl.onchange = renderGrid;
+    searchEl.oninput = renderGrid;
+
+    renderPills();
+    renderGrid();
+  </script>
+</body>
+</html>
