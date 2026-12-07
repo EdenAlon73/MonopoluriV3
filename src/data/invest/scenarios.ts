@@ -87,7 +87,7 @@ const CURATED_TURNS: Record<number, HandcraftedTurn> = {
         archetype: 'op-finland-lesson',
         headline: 'Day 1: Your First €5,000 in OP Bank',
         briefBullets: [
-            'You and Sivan each start with €5,000 cash. Global stocks opened the year slightly bumpy.',
+            'You and {{partner}} each start with €5,000 cash. Global stocks opened the year slightly bumpy.',
             'In OP-mobiili, most beginners start with a low-fee index fund like OP-World or OP-America. You do not need to invest all €5,000 today.',
         ],
         featuredTickers: ['OP-WORLD', 'OP-AMERICA', 'OP-EURO-CASH'],
@@ -1356,8 +1356,9 @@ function seedInt(turn: number, salt = 1): number {
 /**
  * Return the exact TurnScenario for any turn (1..360).
  * Strictly uses prices up to `turn` (zero future leakage).
+ * Pass `partnerName` so player-facing copy adapts to the logged-in profile.
  */
-export function getScenarioForTurn(turnInput: number): TurnScenario {
+export function getScenarioForTurn(turnInput: number, partnerName = 'your partner'): TurnScenario {
     const turn = clampTurn(turnInput);
     const { chapter, title: chapterTitle } = getChapterInfo(turn);
     const flashbackDate = formatFlashbackDate(turn);
@@ -1371,7 +1372,7 @@ export function getScenarioForTurn(turnInput: number): TurnScenario {
             chapterTitle,
             archetype: curated.archetype,
             headline: curated.headline,
-            briefBullets: curated.briefBullets,
+            briefBullets: curated.briefBullets.map((b) => b.replaceAll('{{partner}}', partnerName)),
             choices: curated.choices,
             featuredTickers: curated.featuredTickers,
             termIds: curated.termIds,

@@ -74,10 +74,16 @@ export function DailyTurnView({
     onSelectAsset,
     onLearnTerm,
 }: DailyTurnViewProps) {
-    const scenario = useMemo(() => getScenarioForTurn(currentTurn), [currentTurn]);
+    const partnerName = USER_PROFILES[partnerPlayerId].name;
+    const myName = USER_PROFILES[myPlayerId].name;
+
+    const scenario = useMemo(
+        () => getScenarioForTurn(currentTurn, partnerName),
+        [currentTurn, partnerName],
+    );
     const prevScenario = useMemo(
-        () => (currentTurn > 1 ? getScenarioForTurn(currentTurn - 1) : null),
-        [currentTurn],
+        () => (currentTurn > 1 ? getScenarioForTurn(currentTurn - 1, partnerName) : null),
+        [currentTurn, partnerName],
     );
 
     const [selectedChoiceId, setSelectedChoiceId] = useState<string>(scenario.choices[0].id);
@@ -92,8 +98,6 @@ export function DailyTurnView({
     const selectedChoice =
         scenario.choices.find((c) => c.id === selectedChoiceId) ?? scenario.choices[0];
 
-    const partnerName = USER_PROFILES[partnerPlayerId].name;
-    const myName = USER_PROFILES[myPlayerId].name;
     const paydayToday = isPaydayTurn(currentTurn);
     const nextPayday = getNextPaydayTurn(currentTurn);
     const daysToPayday = nextPayday ? nextPayday - currentTurn : null;
@@ -618,7 +622,7 @@ export function DailyTurnView({
                                         ) : (
                                             <div className="rounded-control bg-white border border-brand-300 p-3 space-y-2">
                                                 <p className="text-xs text-ink">
-                                                    Move both <strong>Eden &amp; Sivan</strong> to{' '}
+                                                    Move both <strong>you &amp; {partnerName}</strong> to{' '}
                                                     <strong>Day {currentTurn + 1}</strong> now?
                                                 </p>
                                                 <div className="flex gap-2">

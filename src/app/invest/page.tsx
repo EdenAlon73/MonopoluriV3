@@ -9,6 +9,7 @@ import { Modal } from '@/components/ui/Modal';
 import { SkeletonStatCard } from '@/components/ui/Skeleton';
 import { useInvestGame } from '@/hooks/useInvestGame';
 import { DEV_AUTH_BYPASS } from '@/lib/devMock';
+import { USER_PROFILES } from '@/lib/owners';
 import { AssetTicker } from '@/data/invest/marketHistory';
 import { GLOSSARY_TERMS } from '@/data/invest/glossary';
 import { getChapterInfo } from '@/lib/investEngine';
@@ -81,6 +82,7 @@ export default function InvestPage() {
         myPlayerId === 'eden' ? Boolean(myTodayDecision) : Boolean(partnerTodayDecision);
     const sivanDoneToday =
         myPlayerId === 'sivan' ? Boolean(myTodayDecision) : Boolean(partnerTodayDecision);
+    const partnerName = USER_PROFILES[partnerPlayerId].name;
 
     const chapter = getChapterInfo(currentTurn);
 
@@ -210,7 +212,7 @@ export default function InvestPage() {
                         {!partnerTodayDecision && (
                             <Button size="sm" variant="secondary" onClick={demoSimulatePartner} className="gap-1.5 text-xs">
                                 <UserCheck className="w-3.5 h-3.5 text-brand-600" />
-                                Simulate Sivan’s Day {currentTurn} Pick
+                                Simulate {partnerName}’s Day {currentTurn} Pick
                             </Button>
                         )}
                         {!freeTradingUnlocked && (
@@ -258,6 +260,8 @@ export default function InvestPage() {
             {/* 7-Step Dimmed-Screen Spotlight FTUE */}
             <InvestFTUE
                 isOpen={showFtue}
+                myPlayerId={myPlayerId}
+                partnerPlayerId={partnerPlayerId}
                 onClose={() => setManualTourOpen(false)}
                 onComplete={() => {
                     setManualTourOpen(false);

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import confetti from 'canvas-confetti';
 import {
@@ -15,6 +15,8 @@ import {
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { PRACTICE_FTUE_SCENARIO } from '@/data/invest/scenarios';
+import { USER_PROFILES } from '@/lib/owners';
+import { InvestPlayerId } from '@/types/invest';
 import { RiskDots } from './MarketView';
 import { cn } from '@/lib/utils';
 
@@ -22,6 +24,8 @@ export type InvestTabId = 'today' | 'portfolio' | 'market';
 
 interface InvestFTUEProps {
     isOpen: boolean;
+    myPlayerId: InvestPlayerId;
+    partnerPlayerId: InvestPlayerId;
     onClose: () => void;
     onComplete: () => void;
     onSwitchTab: (tab: InvestTabId) => void;
@@ -38,68 +42,77 @@ interface FtueStep {
     isPractice?: boolean;
 }
 
-const STEPS: FtueStep[] = [
-    {
-        id: 'welcome',
-        tab: 'today',
-        title: 'Welcome to Invest',
-        hebrewTerm: { en: 'Investing', he: 'השקעות' },
-        body: 'You and Sivan start with €5,000 in virtual cash, plus a +€500 monthly payday every 3 turns. Every day replays ~1.5 weeks of real 10-year OP Bank market history.',
-        analogy: 'A flight simulator for your money: test calm skies and storms with zero real euros at risk.',
-    },
-    {
-        id: 'competition',
-        tab: 'today',
-        targetAttr: 'competition-banner',
-        title: 'Eden vs. Sivan',
-        hebrewTerm: { en: 'Daily Streak', he: 'רצף יומי' },
-        body: 'Track who leads, your daily streak, and whether your partner played today. Picks stay hidden until both of you lock in.',
-    },
-    {
-        id: 'portfolio-hero',
-        tab: 'portfolio',
-        targetAttr: 'portfolio-hero',
-        title: 'Your Portfolio',
-        hebrewTerm: { en: 'Portfolio', he: 'תיק השקעות' },
-        body: 'Your balance has two parts: Available Cash (מזומן) ready to invest, and Invested Assets (השקעות) in the market. The badge shows your Total Return.',
-        analogy: 'A backpack with two pockets: spending cash in front, planted seeds in back.',
-    },
-    {
-        id: 'portfolio-chart',
-        tab: 'portfolio',
-        targetAttr: 'portfolio-chart',
-        title: 'Growth vs. the S&P 500',
-        hebrewTerm: { en: 'Total Return & Benchmark', he: 'תשואה ומדד ייחוס' },
-        body: 'Compare your portfolio against Sivan and a €5,000 S&P 500 index fund. Green means up, red means down. Short zig-zags are normal.',
-        analogy: 'Daily prices bounce like a yo-yo held by someone riding up an escalator. Watch the escalator.',
-    },
-    {
-        id: 'market-pulse',
-        tab: 'market',
-        targetAttr: 'market-pulse',
-        title: 'Market & Risk Scale',
-        hebrewTerm: { en: 'Volatility', he: 'תנודתיות' },
-        body: 'Check the quick market snapshot here. Tap any OP fund or stock to see its chart and Risk 1–5 meter (1 = calm cash, 5 = sharp swings). Free trading opens on Day 30.',
-    },
-    {
-        id: 'practice',
-        tab: 'today',
-        title: 'Practice Move (Day 0)',
-        hebrewTerm: { en: 'Risk vs. Reward', he: 'סיכון מול תשואה' },
-        body: PRACTICE_FTUE_SCENARIO.brief,
-        isPractice: true,
-    },
-    {
-        id: 'glossary',
-        tab: 'today',
-        targetAttr: 'glossary-btn',
-        title: 'English + Hebrew Terms',
-        hebrewTerm: { en: 'Index Fund', he: 'קרן מחקה מדד' },
-        body: 'Tap any underlined word or blue chip to see its Hebrew translation and plain explanation. Glossary tracks every term you open.',
-    },
-];
+function buildFtueSteps(myName: string, partnerName: string): FtueStep[] {
+    return [
+        {
+            id: 'welcome',
+            tab: 'today',
+            title: 'Welcome to Invest',
+            hebrewTerm: { en: 'Investing', he: 'השקעות' },
+            body: `You and ${partnerName} start with €5,000 in virtual cash, plus a +€500 monthly payday every 3 turns. Every day replays ~1.5 weeks of real 10-year OP Bank market history.`,
+            analogy: 'A flight simulator for your money: test calm skies and storms with zero real euros at risk.',
+        },
+        {
+            id: 'competition',
+            tab: 'today',
+            targetAttr: 'competition-banner',
+            title: `${myName} vs. ${partnerName}`,
+            hebrewTerm: { en: 'Daily Streak', he: 'רצף יומי' },
+            body: `Track who leads, your daily streak, and whether ${partnerName} played today. Picks stay hidden until both of you lock in.`,
+        },
+        {
+            id: 'portfolio-hero',
+            tab: 'portfolio',
+            targetAttr: 'portfolio-hero',
+            title: 'Your Portfolio',
+            hebrewTerm: { en: 'Portfolio', he: 'תיק השקעות' },
+            body: 'Your balance has two parts: Available Cash (מזומן) ready to invest, and Invested Assets (השקעות) in the market. The badge shows your Total Return.',
+            analogy: 'A backpack with two pockets: spending cash in front, planted seeds in back.',
+        },
+        {
+            id: 'portfolio-chart',
+            tab: 'portfolio',
+            targetAttr: 'portfolio-chart',
+            title: 'Growth vs. the S&P 500',
+            hebrewTerm: { en: 'Total Return & Benchmark', he: 'תשואה ומדד ייחוס' },
+            body: `Compare your portfolio against ${partnerName} and a €5,000 S&P 500 index fund. Green means up, red means down. Short zig-zags are normal.`,
+            analogy: 'Daily prices bounce like a yo-yo held by someone riding up an escalator. Watch the escalator.',
+        },
+        {
+            id: 'market-pulse',
+            tab: 'market',
+            targetAttr: 'market-pulse',
+            title: 'Market & Risk Scale',
+            hebrewTerm: { en: 'Volatility', he: 'תנודתיות' },
+            body: 'Check the quick market snapshot here. Tap any OP fund or stock to see its chart and Risk 1–5 meter (1 = calm cash, 5 = sharp swings). Free trading opens on Day 30.',
+        },
+        {
+            id: 'practice',
+            tab: 'today',
+            title: 'Practice Move (Day 0)',
+            hebrewTerm: { en: 'Risk vs. Reward', he: 'סיכון מול תשואה' },
+            body: PRACTICE_FTUE_SCENARIO.brief,
+            isPractice: true,
+        },
+        {
+            id: 'glossary',
+            tab: 'today',
+            targetAttr: 'glossary-btn',
+            title: 'English + Hebrew Terms',
+            hebrewTerm: { en: 'Index Fund', he: 'קרן מחקה מדד' },
+            body: 'Tap any underlined word or blue chip to see its Hebrew translation and plain explanation. Glossary tracks every term you open.',
+        },
+    ];
+}
 
-export function InvestFTUE({ isOpen, onClose, onComplete, onSwitchTab }: InvestFTUEProps) {
+export function InvestFTUE({
+    isOpen,
+    myPlayerId,
+    partnerPlayerId,
+    onClose,
+    onComplete,
+    onSwitchTab,
+}: InvestFTUEProps) {
     const [stepIdx, setStepIdx] = useState(0);
     const [rect, setRect] = useState<DOMRect | null>(null);
     const [practicePickId, setPracticePickId] = useState<string | null>(null);
@@ -109,7 +122,10 @@ export function InvestFTUE({ isOpen, onClose, onComplete, onSwitchTab }: InvestF
         () => false,
     );
 
-    const step = STEPS[stepIdx];
+    const myName = USER_PROFILES[myPlayerId].name;
+    const partnerName = USER_PROFILES[partnerPlayerId].name;
+    const steps = useMemo(() => buildFtueSteps(myName, partnerName), [myName, partnerName]);
+    const step = steps[stepIdx];
 
     const measureTarget = useCallback(() => {
         if (!isOpen || !step?.targetAttr) {
@@ -173,7 +189,7 @@ export function InvestFTUE({ isOpen, onClose, onComplete, onSwitchTab }: InvestF
     if (!isOpen || !mounted) return null;
 
     const handleNext = () => {
-        if (stepIdx < STEPS.length - 1) {
+        if (stepIdx < steps.length - 1) {
             setStepIdx((i) => i + 1);
         } else {
             confetti({ particleCount: 70, spread: 70, origin: { y: 0.65 } });
@@ -232,7 +248,7 @@ export function InvestFTUE({ isOpen, onClose, onComplete, onSwitchTab }: InvestF
                     <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                             <span className="inline-flex h-6 items-center rounded-full bg-brand-50 px-2.5 text-xs font-bold text-brand-700">
-                                Step {stepIdx + 1} of {STEPS.length}
+                                Step {stepIdx + 1} of {steps.length}
                             </span>
                             {step.hebrewTerm && (
                                 <Badge variant="brand" dir="rtl" className="text-xs">
@@ -331,7 +347,7 @@ export function InvestFTUE({ isOpen, onClose, onComplete, onSwitchTab }: InvestF
                     {/* Step Dots & Prev/Next Controls */}
                     <div className="pt-2 border-t border-border flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5">
-                            {STEPS.map((s, idx) => (
+                            {steps.map((s, idx) => (
                                 <span
                                     key={s.id}
                                     className={cn(
@@ -360,7 +376,7 @@ export function InvestFTUE({ isOpen, onClose, onComplete, onSwitchTab }: InvestF
                                 disabled={Boolean(step.isPractice && !practicePickId)}
                                 className="gap-1.5"
                             >
-                                {stepIdx === STEPS.length - 1 ? (
+                                {stepIdx === steps.length - 1 ? (
                                     <>
                                         <Sparkles className="w-3.5 h-3.5" />
                                         Start Day 1 (€5,000)

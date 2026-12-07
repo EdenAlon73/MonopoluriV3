@@ -11,7 +11,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useUser } from '@/contexts/UserContext';
-import { userTypeFromEmail } from '@/lib/owners';
+import { USER_PROFILES, userTypeFromEmail } from '@/lib/owners';
 import { DEV_AUTH_BYPASS } from '@/lib/devMock';
 import { toLocalIsoDate } from '@/lib/datePolicy';
 import { AssetTicker, TOTAL_TURNS } from '@/data/invest/marketHistory';
@@ -362,7 +362,10 @@ export function useInvestGame() {
      */
     const advanceTurnTogether = useCallback(async () => {
         if (!bothDoneToday && !DEV_AUTH_BYPASS) {
-            return { ok: false, error: 'Both Eden & Sivan need to lock in today’s move first!' };
+            return {
+                ok: false,
+                error: `Both you and ${USER_PROFILES[partnerPlayerId].name} need to lock in today’s move first!`,
+            };
         }
         if (currentTurn >= season.totalTurns) {
             return { ok: false, error: 'You have completed all 360 turns of the 10-year market journey!' };
@@ -381,7 +384,7 @@ export function useInvestGame() {
 
         await setDoc(doc(db, 'investSeasons', SEASON_ID), nextSeason, { merge: true });
         return { ok: true };
-    }, [bothDoneToday, currentTurn, decisions, players, season]);
+    }, [bothDoneToday, currentTurn, decisions, partnerPlayerId, players, season]);
 
     const markTermLearned = useCallback(
         async (termId: string) => {

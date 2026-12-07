@@ -64,7 +64,7 @@ export function CompetitionBanner({
             doneToday: sivanDoneToday,
             isMe: myPlayerId === 'sivan',
         },
-    ];
+    ].sort((a, b) => Number(b.isMe) - Number(a.isMe));
 
     const daysUntilUnlock = Math.max(0, FREE_TRADING_UNLOCK_TURN - currentTurn);
     const unlockPct = Math.min(100, Math.round((currentTurn / FREE_TRADING_UNLOCK_TURN) * 100));
