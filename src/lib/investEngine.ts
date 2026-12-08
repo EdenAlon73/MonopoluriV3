@@ -48,6 +48,12 @@ export function creditDuePaydays(
 ): { player: InvestPlayerDoc; creditedEur: number; paydaysCredited: number } {
     const t = clampTurn(currentTurn);
     const prevPaydayTurn = clampTurn(player.lastPaydayTurn ?? 1);
+
+    // Never regress or double-credit if a player already has paydays credited for a later turn
+    if (prevPaydayTurn >= t && player.totalContributedEur !== undefined) {
+        return { player, creditedEur: 0, paydaysCredited: 0 };
+    }
+
     const dueCount = countPaydaysUpToTurn(t);
     const prevCount = countPaydaysUpToTurn(prevPaydayTurn);
     const paydaysCredited = Math.max(0, dueCount - prevCount);
@@ -56,7 +62,7 @@ export function creditDuePaydays(
     if (
         paydaysCredited === 0 &&
         player.totalContributedEur === expectedContributed &&
-        (player.lastPaydayTurn ?? 1) >= t
+        prevPaydayTurn >= t
     ) {
         return { player, creditedEur: 0, paydaysCredited: 0 };
     }
@@ -67,10 +73,14 @@ export function creditDuePaydays(
 
     const byTurn = new Map<number, PortfolioSnapshot>();
     for (const snap of player.history ?? []) {
-        byTurn.set(snap.turn, snap);
+        if (snap.turn <= t) {
+            byTurn.set(snap.turn, snap);
+        }
     }
-    const lastRecorded = Math.max(1, ...(player.history?.map((h) => h.turn) ?? [1]));
-    for (let k = lastRecorded; k <= t; k++) {
+    const lastRecorded = Math.max(0, ...Array.from(byTurn.keys()));
+    // Fill only turns strictly after lastRecorded so prior historical snapshots stay untouched
+    const startK = lastRecorded === 0 ? 1 : lastRecorded + 1;
+    for (let k = startK; k <= t; k++) {
         const paydaysByK = Math.max(0, countPaydaysUpToTurn(k) - prevCount);
         const cashAtK = round2(baseCashBeforeCredit + paydaysByK * PAYDAY_AMOUNT_EUR);
         const invAtK = computeHoldingsValue(player.holdings, k);
@@ -81,6 +91,15 @@ export function creditDuePaydays(
             totalEur: round2(cashAtK + invAtK),
         });
     }
+    if (lastRecorded >= t && creditedEur > 0) {
+        const invAtT = computeHoldingsValue(player.holdings, t);
+        byTurn.set(t, {
+            turn: t,
+            cashEur: nextCash,
+            investedEur: invAtT,
+            totalEur: round2(nextCash + invAtT),
+        });
+    }
 
     const history = Array.from(byTurn.values()).sort((a, b) => a.turn - b.turn);
     return {
@@ -88,7 +107,7 @@ export function creditDuePaydays(
             ...player,
             cashEur: nextCash,
             totalContributedEur: expectedContributed,
-            lastPaydayTurn: t,
+            lastPaydayTurn: Math.max(prevPaydayTurn, t),
             history,
         },
         creditedEur,
@@ -160,13 +179,23 @@ export function getChapterInfo(turn: number): { chapter: number; title: string }
     return { chapter: 6, title: 'Modern Cycle' };
 }
 
-/** Compute current active turn from season startDate + manualAdvanceOffset (couch mode). */
+/** Compute current unlocked season turn from season startDate + manualAdvanceOffset (couch mode). */
 export function computeCurrentTurn(season: InvestSeasonDoc, todayIso: string): number {
     const start = new Date(season.startDate + 'T00:00:00');
     const today = new Date(todayIso + 'T00:00:00');
     const diffMs = today.getTime() - start.getTime();
     const daysElapsed = Number.isNaN(diffMs) ? 0 : Math.max(0, Math.floor(diffMs / 86_400_000));
     return clampTurn(1 + daysElapsed + (season.manualAdvanceOffset ?? 0));
+}
+
+/**
+ * Compute a player's personal active turn (fog-of-war catch-up):
+ * strictly plays missed days sequentially from lastCompletedTurn + 1 up to seasonTurn.
+ */
+export function computePlayerActiveTurn(player: InvestPlayerDoc, seasonTurn: number): number {
+    const maxTurn = clampTurn(seasonTurn);
+    const nextTurn = (player.lastCompletedTurn ?? 0) + 1;
+    return clampTurn(Math.min(maxTurn, nextTurn));
 }
 
 export function isFreeTradingUnlocked(currentTurn: number, unlockTurn = FREE_TRADING_UNLOCK_TURN): boolean {
@@ -185,19 +214,61 @@ export function computeHoldingsValue(
     return round2(total);
 }
 
-export function computePortfolioSummary(player: InvestPlayerDoc, turn: number) {
-    const investedEur = computeHoldingsValue(player.holdings, turn);
+export function computePortfolioSummary(
+    player: InvestPlayerDoc,
+    turn: number,
+    options?: { preferHistoricalSnapshot?: boolean },
+) {
+    const t = clampTurn(turn);
+
+    // When viewing a historical turn while catching up (e.g., partner is already on a later turn
+    // or has already opened a later payday turn), use their recorded snapshot at `t` so future
+    // trades and paydays never leak into past turns.
+    const playerFurthestTurn = options?.preferHistoricalSnapshot
+        ? Math.max(player.lastCompletedTurn ?? 0, player.lastPaydayTurn ?? 1)
+        : (player.lastCompletedTurn ?? 0);
+
+    if (t < playerFurthestTurn) {
+        const snap = player.history?.find((h) => h.turn === t);
+        if (snap) {
+            const cashEur = round2(snap.cashEur);
+            const investedEur = round2(snap.investedEur);
+            const totalEur = round2(snap.totalEur);
+            const contributedEur = round2(getTotalContributedAtTurn(t));
+            const totalReturnEur = round2(totalEur - contributedEur);
+            const totalReturnPct = contributedEur > 0 ? (totalReturnEur / contributedEur) * 100 : 0;
+
+            const prevSnap = t > 1 ? player.history?.find((h) => h.turn === t - 1) : undefined;
+            const paydayAdj = isPaydayTurn(t) ? PAYDAY_AMOUNT_EUR : 0;
+            const prevTotal = prevSnap ? round2(prevSnap.totalEur) : totalEur;
+            const turnDeltaEur = t > 1 && prevSnap ? round2(totalEur - paydayAdj - prevTotal) : 0;
+            const turnDeltaPct = prevTotal > 0 ? (turnDeltaEur / prevTotal) * 100 : 0;
+
+            return {
+                cashEur,
+                investedEur,
+                totalEur,
+                contributedEur,
+                totalReturnEur,
+                totalReturnPct,
+                turnDeltaEur,
+                turnDeltaPct,
+            };
+        }
+    }
+
+    const investedEur = computeHoldingsValue(player.holdings, t);
     const cashEur = round2(player.cashEur);
     const totalEur = round2(cashEur + investedEur);
-    const contributedEur = round2(player.totalContributedEur ?? getTotalContributedAtTurn(turn));
+    const contributedEur = round2(player.totalContributedEur ?? getTotalContributedAtTurn(t));
     const totalReturnEur = round2(totalEur - contributedEur);
     const totalReturnPct = contributedEur > 0 ? (totalReturnEur / contributedEur) * 100 : 0;
 
     // 1-turn delta vs previous turn valuation
-    const prevTurn = Math.max(1, turn - 1);
+    const prevTurn = Math.max(1, t - 1);
     const prevInvested = computeHoldingsValue(player.holdings, prevTurn);
     const prevTotal = round2(cashEur + prevInvested);
-    const turnDeltaEur = turn > 1 ? round2(totalEur - prevTotal) : 0;
+    const turnDeltaEur = t > 1 ? round2(totalEur - prevTotal) : 0;
     const turnDeltaPct = prevTotal > 0 ? (turnDeltaEur / prevTotal) * 100 : 0;
 
     return {
@@ -462,16 +533,22 @@ export function applyScenarioChoice(
     return { player: finalized, trades, executedEur: round2(executedEur) };
 }
 
-/** Ensure player's history contains an up-to-date snapshot for every turn up to currentTurn. */
+/**
+ * Ensure player's history contains an up-to-date snapshot for every turn up to currentTurn
+ * without overwriting already-recorded earlier turns' holdings/cash.
+ */
 export function syncHistorySnapshot(player: InvestPlayerDoc, currentTurn: number): InvestPlayerDoc {
     const t = clampTurn(currentTurn);
     const byTurn = new Map<number, PortfolioSnapshot>();
     for (const snap of player.history ?? []) {
-        byTurn.set(snap.turn, snap);
+        if (snap.turn <= t) {
+            byTurn.set(snap.turn, snap);
+        }
     }
-    // Fill any gap turns up to currentTurn using current holdings + cash
-    const lastRecorded = Math.max(1, ...(player.history?.map((h) => h.turn) ?? [1]));
-    for (let k = lastRecorded; k <= t; k++) {
+    const highestExisting = Math.max(0, ...Array.from(byTurn.keys()));
+    // Fill any missing turns strictly between highestExisting and t (never overwrite earlier turns)
+    const startK = highestExisting === 0 ? 1 : highestExisting + 1;
+    for (let k = startK; k < t; k++) {
         const inv = computeHoldingsValue(player.holdings, k);
         byTurn.set(k, {
             turn: k,
@@ -480,6 +557,14 @@ export function syncHistorySnapshot(player: InvestPlayerDoc, currentTurn: number
             totalEur: round2(player.cashEur + inv),
         });
     }
+    // Always write/refresh the snapshot for the active turn t itself
+    const invAtT = computeHoldingsValue(player.holdings, t);
+    byTurn.set(t, {
+        turn: t,
+        cashEur: round2(player.cashEur),
+        investedEur: invAtT,
+        totalEur: round2(player.cashEur + invAtT),
+    });
     const history = Array.from(byTurn.values()).sort((a, b) => a.turn - b.turn);
     return { ...player, history };
 }

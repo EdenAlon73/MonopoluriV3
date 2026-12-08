@@ -425,7 +425,10 @@ export default function TransactionsPage() {
                 <div className="grid grid-cols-3 divide-x divide-border">
                     <div className="px-3 py-4 text-center">
                         <p className="text-[11px] font-medium text-ink-secondary">Net · All time</p>
-                        <p className="mt-1 font-mono text-sm font-bold tabular-nums text-success-600">{formatEuro(net)}</p>
+                        <p className={cn(
+                            "mt-1 font-mono text-sm font-bold tabular-nums",
+                            net < 0 ? "text-danger-600" : "text-success-600"
+                        )}>{formatEuro(net)}</p>
                     </div>
                     <div className="px-3 py-4 text-center">
                         <p className="text-[11px] font-medium text-ink-secondary">Saved</p>
@@ -448,7 +451,10 @@ export default function TransactionsPage() {
             <div className="hidden md:grid grid-cols-3 gap-6">
                 <Card className="p-5">
                     <p className="text-sm text-ink-secondary">Net Balance <span className="text-ink-muted">· All time</span></p>
-                    <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-success-600">{formatEuro(net)}</p>
+                    <p className={cn(
+                        "mt-2 font-mono text-2xl font-bold tabular-nums",
+                        net < 0 ? "text-danger-600" : "text-success-600"
+                    )}>{formatEuro(net)}</p>
                 </Card>
                 <Card className="p-5">
                     <p className="text-sm text-ink-secondary">Savings Rate <span className="text-ink-muted">· {monthKeyToLabel(effectiveSelectedMonthKey)}</span></p>

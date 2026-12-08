@@ -26,7 +26,9 @@ interface AssetDetailSheetProps {
     onClose: () => void;
     myPlayer: InvestPlayerDoc;
     currentTurn: number;
+    seasonTurn: number;
     freeTradingUnlocked: boolean;
+    freeTradingPausedForCatchUp: boolean;
     onExecuteTrade: (type: 'buy' | 'sell', ticker: AssetTicker, amountEur: number) => Promise<{ ok: boolean; error?: string }>;
     onLearnTerm: (termId: string) => void;
 }
@@ -38,7 +40,9 @@ export function AssetDetailSheet({
     onClose,
     myPlayer,
     currentTurn,
+    seasonTurn,
     freeTradingUnlocked,
+    freeTradingPausedForCatchUp,
     onExecuteTrade,
     onLearnTerm,
 }: AssetDetailSheetProps) {
@@ -393,6 +397,13 @@ export function AssetDetailSheet({
                                     {feedback.msg}
                                 </p>
                             )}
+                        </div>
+                    ) : freeTradingPausedForCatchUp ? (
+                        <div className="rounded-card border border-warning-600/30 bg-warning-50/80 p-3.5 flex items-center gap-3 text-xs">
+                            <Lock className="w-4 h-4 text-warning-600 shrink-0" />
+                            <span className="text-ink-secondary">
+                                Free trading is paused while catching up. Finish catching up to <strong>Day {seasonTurn}</strong> to resume free trades.
+                            </span>
                         </div>
                     ) : (
                         <div className="rounded-card border border-brand-200 bg-brand-50/50 p-3.5 flex items-center gap-3 text-xs">

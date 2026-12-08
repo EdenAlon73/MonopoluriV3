@@ -18,7 +18,9 @@ import { AssetTicker, TOTAL_TURNS } from '@/data/invest/marketHistory';
 import { getScenarioForTurn } from '@/data/invest/scenarios';
 import {
     applyScenarioChoice,
+    clampTurn,
     computeCurrentTurn,
+    computePlayerActiveTurn,
     computePortfolioSummary,
     createInitialPlayer,
     creditDuePaydays,
@@ -99,6 +101,11 @@ export function useInvestGame() {
     }));
     const [decisions, setDecisions] = useState<Record<string, TurnDecisionDoc>>({});
     const [loading, setLoading] = useState(true);
+    /**
+     * When a player locks in a catch-up turn (turn < seasonTurn), hold them on that turn
+     * briefly so they can see their confirmation + partner reveal before tapping "Continue".
+     */
+    const [holdCatchUpTurn, setHoldCatchUpTurn] = useState<number | null>(null);
 
     useEffect(() => {
         if (DEV_AUTH_BYPASS) {
@@ -234,8 +241,32 @@ export function useInvestGame() {
     }, [currentUser, userLoading]);
 
     const todayIso = toLocalIsoDate(new Date());
-    const currentTurn = useMemo(() => computeCurrentTurn(season, todayIso), [season, todayIso]);
-    const freeTradingUnlocked = isFreeTradingUnlocked(currentTurn, season.freeTradingUnlockTurn);
+    const seasonTurn = useMemo(() => computeCurrentTurn(season, todayIso), [season, todayIso]);
+
+    // Personal fog-of-war active turn: strictly plays missed turns sequentially up to seasonTurn
+    const nextUnplayedTurn = useMemo(
+        () => computePlayerActiveTurn(players[myPlayerId], seasonTurn),
+        [players, myPlayerId, seasonTurn],
+    );
+
+    const currentTurn = useMemo(() => {
+        const myLastCompleted = players[myPlayerId].lastCompletedTurn ?? 0;
+        if (
+            holdCatchUpTurn !== null &&
+            holdCatchUpTurn <= myLastCompleted &&
+            holdCatchUpTurn < seasonTurn
+        ) {
+            return clampTurn(holdCatchUpTurn);
+        }
+        return nextUnplayedTurn;
+    }, [holdCatchUpTurn, myPlayerId, nextUnplayedTurn, players, seasonTurn]);
+
+    const isCatchingUp = currentTurn < seasonTurn;
+    const missedDaysRemaining = Math.max(0, seasonTurn - currentTurn);
+    const hasReachedFreeTrading = isFreeTradingUnlocked(currentTurn, season.freeTradingUnlockTurn);
+    // Pause free trading while catching up on missed days; re-enable once caught up to seasonTurn
+    const freeTradingUnlocked = hasReachedFreeTrading && !isCatchingUp;
+    const freeTradingPausedForCatchUp = hasReachedFreeTrading && isCatchingUp;
 
     const myPaydayState = useMemo(
         () => creditDuePaydays(players[myPlayerId], currentTurn),
@@ -290,7 +321,7 @@ export function useInvestGame() {
 
     const submitDailyChoice = useCallback(
         async (choice: ScenarioChoice, customAmountEur?: number, options?: { fundBySwap?: boolean }) => {
-            if (myTodayDecision) return { ok: false, error: 'You already locked in today’s decision.' };
+            if (myTodayDecision) return { ok: false, error: 'You already locked in this day’s decision.' };
 
             const beforeSummary = computePortfolioSummary(myPlayer, currentTurn);
             const { player: updatedPlayer, trades, executedEur } = applyScenarioChoice(
@@ -315,6 +346,11 @@ export function useInvestGame() {
                 submittedAt: new Date().toISOString(),
             };
 
+            const shouldHold = currentTurn < seasonTurn;
+            if (shouldHold) {
+                setHoldCatchUpTurn(currentTurn);
+            }
+
             if (DEV_AUTH_BYPASS) {
                 const nextPlayers = { ...players, [myPlayerId]: updatedPlayer };
                 const nextDecisions = { ...decisions, [myTodayDecisionId]: decisionDoc };
@@ -324,18 +360,33 @@ export function useInvestGame() {
                 return { ok: true, trades, executedEur };
             }
 
-            await Promise.all([
-                setDoc(doc(db, 'investPlayers', `${SEASON_ID}_${myPlayerId}`), updatedPlayer, { merge: true }),
-                setDoc(doc(db, 'investTurnDecisions', myTodayDecisionId), decisionDoc, { merge: true }),
-            ]);
+            try {
+                await Promise.all([
+                    setDoc(doc(db, 'investPlayers', `${SEASON_ID}_${myPlayerId}`), updatedPlayer, { merge: true }),
+                    setDoc(doc(db, 'investTurnDecisions', myTodayDecisionId), decisionDoc, { merge: true }),
+                ]);
+            } catch (err) {
+                if (shouldHold) setHoldCatchUpTurn(null);
+                throw err;
+            }
 
             return { ok: true, trades, executedEur };
         },
-        [currentTurn, decisions, myPlayer, myPlayerId, myTodayDecision, myTodayDecisionId, players, season],
+        [currentTurn, decisions, myPlayer, myPlayerId, myTodayDecision, myTodayDecisionId, players, season, seasonTurn],
     );
+
+    const continueCatchUp = useCallback(() => {
+        setHoldCatchUpTurn(null);
+    }, []);
 
     const executeFreeTrade = useCallback(
         async (type: 'buy' | 'sell', ticker: AssetTicker, amountEur: number) => {
+            if (freeTradingPausedForCatchUp) {
+                return {
+                    ok: false,
+                    error: `Free trading is paused while catching up. Finish catching up to Day ${seasonTurn} first.`,
+                };
+            }
             if (!freeTradingUnlocked) {
                 return {
                     ok: false,
@@ -352,22 +403,37 @@ export function useInvestGame() {
             await persistPlayer(myPlayerId, res.player);
             return { ok: true, trade: res.trade };
         },
-        [currentTurn, freeTradingUnlocked, myPlayer, myPlayerId, persistPlayer, season.freeTradingUnlockTurn],
+        [
+            currentTurn,
+            freeTradingPausedForCatchUp,
+            freeTradingUnlocked,
+            myPlayer,
+            myPlayerId,
+            persistPlayer,
+            season.freeTradingUnlockTurn,
+            seasonTurn,
+        ],
     );
 
     /**
      * "Next Turn Together" Couch Fast-Forward:
-     * Only active once BOTH Eden and Sivan have locked in today's turn!
+     * Only active once BOTH Eden and Sivan have locked in today's seasonTurn!
      * Advances shared manualAdvanceOffset by +1 turn cleanly.
      */
     const advanceTurnTogether = useCallback(async () => {
+        if (isCatchingUp) {
+            return {
+                ok: false,
+                error: `Finish catching up to Day ${seasonTurn} before advancing to a new day together.`,
+            };
+        }
         if (!bothDoneToday && !DEV_AUTH_BYPASS) {
             return {
                 ok: false,
                 error: `Both you and ${USER_PROFILES[partnerPlayerId].name} need to lock in today’s move first!`,
             };
         }
-        if (currentTurn >= season.totalTurns) {
+        if (seasonTurn >= season.totalTurns) {
             return { ok: false, error: 'You have completed all 360 turns of the 10-year market journey!' };
         }
         const nextSeason: InvestSeasonDoc = {
@@ -384,7 +450,7 @@ export function useInvestGame() {
 
         await setDoc(doc(db, 'investSeasons', SEASON_ID), nextSeason, { merge: true });
         return { ok: true };
-    }, [bothDoneToday, currentTurn, decisions, partnerPlayerId, players, season]);
+    }, [bothDoneToday, decisions, isCatchingUp, partnerPlayerId, players, season, seasonTurn]);
 
     const markTermLearned = useCallback(
         async (termId: string) => {
@@ -456,19 +522,42 @@ export function useInvestGame() {
 
     const demoJumpToDay30 = useCallback(() => {
         if (!DEV_AUTH_BYPASS) return;
-        const neededOffset = Math.max(0, FREE_TRADING_UNLOCK_TURN - currentTurn);
+        const neededOffset = Math.max(0, FREE_TRADING_UNLOCK_TURN - seasonTurn);
         const nextSeason: InvestSeasonDoc = {
             ...season,
             manualAdvanceOffset: (season.manualAdvanceOffset ?? 0) + neededOffset,
         };
+        const edenCredited = creditDuePaydays(players.eden, FREE_TRADING_UNLOCK_TURN).player;
+        const sivanCredited = creditDuePaydays(players.sivan, FREE_TRADING_UNLOCK_TURN).player;
         const syncedPlayers: Record<InvestPlayerId, InvestPlayerDoc> = {
-            eden: creditDuePaydays(players.eden, FREE_TRADING_UNLOCK_TURN).player,
-            sivan: creditDuePaydays(players.sivan, FREE_TRADING_UNLOCK_TURN).player,
+            eden: {
+                ...edenCredited,
+                lastCompletedTurn: Math.max(edenCredited.lastCompletedTurn, FREE_TRADING_UNLOCK_TURN - 1),
+            },
+            sivan: {
+                ...sivanCredited,
+                lastCompletedTurn: Math.max(sivanCredited.lastCompletedTurn, FREE_TRADING_UNLOCK_TURN - 1),
+            },
         };
+        setHoldCatchUpTurn(null);
         setSeason(nextSeason);
         setPlayers(syncedPlayers);
         saveDevStore({ season: nextSeason, players: syncedPlayers, decisions });
-    }, [currentTurn, decisions, players, season]);
+    }, [decisions, players, season, seasonTurn]);
+
+    const demoSimulateMissedDays = useCallback(
+        (days = 2) => {
+            if (!DEV_AUTH_BYPASS) return;
+            const nextSeason: InvestSeasonDoc = {
+                ...season,
+                manualAdvanceOffset: (season.manualAdvanceOffset ?? 0) + days,
+            };
+            setHoldCatchUpTurn(null);
+            setSeason(nextSeason);
+            saveDevStore({ season: nextSeason, players, decisions });
+        },
+        [decisions, players, season],
+    );
 
     const demoReset = useCallback(() => {
         if (!DEV_AUTH_BYPASS) return;
@@ -477,6 +566,7 @@ export function useInvestGame() {
             eden: createInitialPlayer('eden'),
             sivan: createInitialPlayer('sivan'),
         };
+        setHoldCatchUpTurn(null);
         setSeason(freshSeason);
         setPlayers(freshPlayers);
         setDecisions({});
@@ -486,7 +576,10 @@ export function useInvestGame() {
     return {
         loading,
         season,
+        seasonTurn,
         currentTurn,
+        isCatchingUp,
+        missedDaysRemaining,
         myPlayerId,
         partnerPlayerId,
         myPlayer,
@@ -497,7 +590,9 @@ export function useInvestGame() {
         partnerPrevDecision,
         bothDoneToday,
         freeTradingUnlocked,
+        freeTradingPausedForCatchUp,
         submitDailyChoice,
+        continueCatchUp,
         executeFreeTrade,
         advanceTurnTogether,
         markTermLearned,
@@ -505,6 +600,7 @@ export function useInvestGame() {
         markFreeTradeCelebrated,
         demoSimulatePartner,
         demoJumpToDay30,
+        demoSimulateMissedDays,
         demoReset,
     };
 }

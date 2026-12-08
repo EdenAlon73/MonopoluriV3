@@ -21,9 +21,11 @@ interface CompetitionBannerProps {
     eden: InvestPlayerDoc;
     sivan: InvestPlayerDoc;
     currentTurn: number;
+    seasonTurn: number;
     edenDoneToday: boolean;
     sivanDoneToday: boolean;
     freeTradingUnlocked: boolean;
+    freeTradingPausedForCatchUp: boolean;
 }
 
 export function CompetitionBanner({
@@ -31,12 +33,18 @@ export function CompetitionBanner({
     eden,
     sivan,
     currentTurn,
+    seasonTurn,
     edenDoneToday,
     sivanDoneToday,
     freeTradingUnlocked,
+    freeTradingPausedForCatchUp,
 }: CompetitionBannerProps) {
-    const edenSum = computePortfolioSummary(eden, currentTurn);
-    const sivanSum = computePortfolioSummary(sivan, currentTurn);
+    const edenSum = computePortfolioSummary(eden, currentTurn, {
+        preferHistoricalSnapshot: myPlayerId !== 'eden',
+    });
+    const sivanSum = computePortfolioSummary(sivan, currentTurn, {
+        preferHistoricalSnapshot: myPlayerId !== 'sivan',
+    });
 
     const leader: InvestPlayerId | 'tie' =
         Math.abs(edenSum.totalEur - sivanSum.totalEur) < 0.5
@@ -156,6 +164,14 @@ export function CompetitionBanner({
                                 <Unlock className="w-3.5 h-3.5 text-success-600 shrink-0" />
                                 <span className="font-semibold text-success-700 truncate">
                                     Free trading open
+                                </span>
+                            </>
+                        ) : freeTradingPausedForCatchUp ? (
+                            <>
+                                <Lock className="w-3.5 h-3.5 text-warning-600 shrink-0" />
+                                <span className="text-ink-secondary truncate">
+                                    Free trading paused · catch up to{' '}
+                                    <strong className="text-ink font-mono">Day {seasonTurn}</strong>
                                 </span>
                             </>
                         ) : (

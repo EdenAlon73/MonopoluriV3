@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import confetti from 'canvas-confetti';
-import { BookOpen, GraduationCap, HelpCircle, RotateCcw, TrendingUp, Unlock, UserCheck } from 'lucide-react';
+import { BookOpen, FastForward, GraduationCap, HelpCircle, RotateCcw, TrendingUp, Unlock, UserCheck } from 'lucide-react';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
@@ -25,7 +25,9 @@ export default function InvestPage() {
     const {
         loading,
         season,
+        seasonTurn,
         currentTurn,
+        isCatchingUp,
         myPlayerId,
         partnerPlayerId,
         myPlayer,
@@ -35,7 +37,9 @@ export default function InvestPage() {
         myPrevDecision,
         bothDoneToday,
         freeTradingUnlocked,
+        freeTradingPausedForCatchUp,
         submitDailyChoice,
+        continueCatchUp,
         executeFreeTrade,
         advanceTurnTogether,
         markTermLearned,
@@ -43,6 +47,7 @@ export default function InvestPage() {
         markFreeTradeCelebrated,
         demoSimulatePartner,
         demoJumpToDay30,
+        demoSimulateMissedDays,
         demoReset,
     } = useInvestGame();
 
@@ -102,6 +107,11 @@ export default function InvestPage() {
                             Day {currentTurn}
                             <span className="hidden sm:inline">/{season.totalTurns}</span>
                         </span>
+                        {isCatchingUp && (
+                            <span className="rounded-full bg-warning-50 border border-warning-600/30 px-2 py-0.5 text-[11px] font-bold text-warning-700 whitespace-nowrap">
+                                Catch-up
+                            </span>
+                        )}
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -145,9 +155,11 @@ export default function InvestPage() {
                 eden={edenPlayer}
                 sivan={sivanPlayer}
                 currentTurn={currentTurn}
+                seasonTurn={seasonTurn}
                 edenDoneToday={edenDoneToday}
                 sivanDoneToday={sivanDoneToday}
                 freeTradingUnlocked={freeTradingUnlocked}
+                freeTradingPausedForCatchUp={freeTradingPausedForCatchUp}
             />
 
             {/* Primary Sub-Navigation */}
@@ -156,7 +168,16 @@ export default function InvestPage() {
                 value={activeTab}
                 onChange={setActiveTab}
                 options={[
-                    { value: 'today', label: myTodayDecision ? 'Today ✓' : 'Today' },
+                    {
+                        value: 'today',
+                        label: isCatchingUp
+                            ? myTodayDecision
+                                ? `Day ${currentTurn} ✓`
+                                : `Day ${currentTurn}`
+                            : myTodayDecision
+                              ? 'Today ✓'
+                              : 'Today',
+                    },
                     { value: 'portfolio', label: 'Portfolio' },
                     { value: 'market', label: 'Market' },
                 ]}
@@ -169,12 +190,16 @@ export default function InvestPage() {
                     myPlayerId={myPlayerId}
                     partnerPlayerId={partnerPlayerId}
                     myPlayer={myPlayer}
+                    partnerLastCompletedTurn={partnerPlayer.lastCompletedTurn ?? 0}
                     currentTurn={currentTurn}
+                    seasonTurn={seasonTurn}
+                    isCatchingUp={isCatchingUp}
                     myTodayDecision={myTodayDecision}
                     partnerTodayDecision={partnerTodayDecision}
                     myPrevDecision={myPrevDecision}
                     bothDoneToday={bothDoneToday}
                     onSubmitChoice={submitDailyChoice}
+                    onContinueCatchUp={continueCatchUp}
                     onAdvanceTurnTogether={advanceTurnTogether}
                     onSelectAsset={setSelectedAsset}
                     onLearnTerm={markTermLearned}
@@ -198,7 +223,9 @@ export default function InvestPage() {
                 <MarketView
                     myPlayer={myPlayer}
                     currentTurn={currentTurn}
+                    seasonTurn={seasonTurn}
                     freeTradingUnlocked={freeTradingUnlocked}
+                    freeTradingPausedForCatchUp={freeTradingPausedForCatchUp}
                     onSelectAsset={setSelectedAsset}
                     onLearnTerm={markTermLearned}
                 />
@@ -215,7 +242,16 @@ export default function InvestPage() {
                                 Simulate {partnerName}’s Day {currentTurn} Pick
                             </Button>
                         )}
-                        {!freeTradingUnlocked && (
+                        <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => demoSimulateMissedDays(2)}
+                            className="gap-1.5 text-xs"
+                        >
+                            <FastForward className="w-3.5 h-3.5 text-warning-600" />
+                            Simulate +2 Missed Days
+                        </Button>
+                        {!freeTradingUnlocked && !freeTradingPausedForCatchUp && (
                             <Button size="sm" variant="secondary" onClick={demoJumpToDay30} className="gap-1.5 text-xs">
                                 <Unlock className="w-3.5 h-3.5 text-success-600" />
                                 Preview Day 30 Unlock
@@ -244,7 +280,9 @@ export default function InvestPage() {
                 onClose={() => setSelectedAsset(null)}
                 myPlayer={myPlayer}
                 currentTurn={currentTurn}
+                seasonTurn={seasonTurn}
                 freeTradingUnlocked={freeTradingUnlocked}
+                freeTradingPausedForCatchUp={freeTradingPausedForCatchUp}
                 onExecuteTrade={executeFreeTrade}
                 onLearnTerm={markTermLearned}
             />

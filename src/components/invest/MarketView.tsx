@@ -20,7 +20,9 @@ import { cn } from '@/lib/utils';
 interface MarketViewProps {
     myPlayer: InvestPlayerDoc;
     currentTurn: number;
+    seasonTurn: number;
     freeTradingUnlocked: boolean;
+    freeTradingPausedForCatchUp: boolean;
     onSelectAsset: (ticker: AssetTicker) => void;
     onLearnTerm: (termId: string) => void;
 }
@@ -30,7 +32,9 @@ const PULSE_TICKERS: AssetTicker[] = ['OP-AMERICA', 'OP-WORLD', 'OP-FINLAND', 'G
 export function MarketView({
     myPlayer,
     currentTurn,
+    seasonTurn,
     freeTradingUnlocked,
+    freeTradingPausedForCatchUp,
     onSelectAsset,
     onLearnTerm,
 }: MarketViewProps) {
@@ -104,13 +108,20 @@ export function MarketView({
                     'rounded-card border p-3.5 flex items-start gap-3',
                     freeTradingUnlocked
                         ? 'border-success-500/30 bg-success-50/70'
-                        : 'border-brand-200 bg-brand-50/60',
+                        : freeTradingPausedForCatchUp
+                          ? 'border-warning-600/30 bg-warning-50/80'
+                          : 'border-brand-200 bg-brand-50/60',
                 )}
             >
                 {freeTradingUnlocked ? (
                     <Unlock className="w-5 h-5 text-success-600 shrink-0 mt-0.5" />
                 ) : (
-                    <Lock className="w-5 h-5 text-brand-600 shrink-0 mt-0.5" />
+                    <Lock
+                        className={cn(
+                            'w-5 h-5 shrink-0 mt-0.5',
+                            freeTradingPausedForCatchUp ? 'text-warning-600' : 'text-brand-600',
+                        )}
+                    />
                 )}
                 <div className="text-xs leading-relaxed">
                     {freeTradingUnlocked ? (
@@ -118,6 +129,15 @@ export function MarketView({
                             <p className="font-bold text-success-700">Free trading is open</p>
                             <p className="text-ink-secondary mt-0.5">
                                 Tap any fund or stock below to view its chart and buy or sell with your virtual cash.
+                            </p>
+                        </>
+                    ) : freeTradingPausedForCatchUp ? (
+                        <>
+                            <p className="font-bold text-ink">
+                                Free trading paused while catching up
+                            </p>
+                            <p className="text-ink-secondary mt-0.5">
+                                Finish catching up to <strong>Day {seasonTurn}</strong> in the <strong>Day {currentTurn}</strong> tab to resume buying and selling freely.
                             </p>
                         </>
                     ) : (

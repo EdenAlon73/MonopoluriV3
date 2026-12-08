@@ -4,7 +4,12 @@
 export const APP_LOCALE = 'en-IE';
 
 export function formatEuro(amount: number): string {
-    return `€${amount.toLocaleString(APP_LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const normalized = Math.abs(amount) < 0.005 ? 0 : amount;
+    const formatted = Math.abs(normalized).toLocaleString(APP_LOCALE, {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    });
+    return normalized < 0 ? `-€${formatted}` : `€${formatted}`;
 }
 
 // "€5,794" — whole-euro amounts for stat cards and chart tooltips.
@@ -14,11 +19,16 @@ export function formatEuroRounded(amount: number): string {
 
 // "€5.8K" — compact amounts for chart axis ticks.
 export function formatEuroCompact(amount: number): string {
-    return `€${new Intl.NumberFormat(APP_LOCALE, { notation: 'compact', maximumFractionDigits: 1 }).format(amount)}`;
+    const normalized = Object.is(amount, -0) ? 0 : amount;
+    const formatted = new Intl.NumberFormat(APP_LOCALE, {
+        notation: 'compact',
+        maximumFractionDigits: 1,
+    }).format(Math.abs(normalized));
+    return normalized < 0 ? `-€${formatted}` : `€${formatted}`;
 }
 
 export function formatSignedEuro(type: 'income' | 'expense', amount: number): string {
-    return `${type === 'income' ? '+' : '-'}${formatEuro(amount)}`;
+    return `${type === 'income' ? '+' : '-'}${formatEuro(Math.abs(amount))}`;
 }
 
 // "Tue, 1 Jul" — used for date group headers in lists.

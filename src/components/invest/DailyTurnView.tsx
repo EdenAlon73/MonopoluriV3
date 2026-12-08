@@ -20,7 +20,7 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { ASSET_MAP } from '@/data/invest/assets';
 import { getScenarioForTurn } from '@/data/invest/scenarios';
-import { AssetTicker } from '@/data/invest/marketHistory';
+import { AssetTicker, TOTAL_TURNS } from '@/data/invest/marketHistory';
 import {
     computePortfolioSummary,
     DAILY_CHOICE_MAX_EUR,
@@ -43,7 +43,10 @@ interface DailyTurnViewProps {
     myPlayerId: InvestPlayerId;
     partnerPlayerId: InvestPlayerId;
     myPlayer: InvestPlayerDoc;
+    partnerLastCompletedTurn: number;
     currentTurn: number;
+    seasonTurn: number;
+    isCatchingUp: boolean;
     myTodayDecision: TurnDecisionDoc | null;
     partnerTodayDecision: TurnDecisionDoc | null;
     myPrevDecision: TurnDecisionDoc | null;
@@ -53,6 +56,7 @@ interface DailyTurnViewProps {
         customAmountEur?: number,
         options?: { fundBySwap?: boolean },
     ) => Promise<{ ok: boolean; error?: string }>;
+    onContinueCatchUp: () => void;
     onAdvanceTurnTogether: () => Promise<{ ok: boolean; error?: string }>;
     onSelectAsset: (ticker: AssetTicker) => void;
     onLearnTerm: (termId: string) => void;
@@ -64,12 +68,16 @@ export function DailyTurnView({
     myPlayerId,
     partnerPlayerId,
     myPlayer,
+    partnerLastCompletedTurn,
     currentTurn,
+    seasonTurn,
+    isCatchingUp,
     myTodayDecision,
     partnerTodayDecision,
     myPrevDecision,
     bothDoneToday,
     onSubmitChoice,
+    onContinueCatchUp,
     onAdvanceTurnTogether,
     onSelectAsset,
     onLearnTerm,
@@ -115,7 +123,15 @@ export function DailyTurnView({
     // Yesterday's resolved outcome math (excludes today's Payday deposit so return stays honest)
     const prevOutcome = useMemo(() => {
         if (!prevScenario || !myPrevDecision) return null;
-        const chosen = prevScenario.choices.find((c) => c.id === myPrevDecision.choiceId);
+        const chosen =
+            prevScenario.choices.find((c) => c.id === myPrevDecision.choiceId) ??
+            (myPrevDecision.choiceId.endsWith('-hold-payday')
+                ? ({
+                      processRating: 'balanced',
+                      processNote:
+                          'Staying invested and waiting for fresh payday cash avoids forced selling.',
+                  } as const)
+                : undefined);
         const nowTotal = computePortfolioSummary(myPlayer, currentTurn).totalEur;
         const paydayAdjustment = isPaydayTurn(currentTurn) ? PAYDAY_AMOUNT_EUR : 0;
         const deltaEur = round2(nowTotal - paydayAdjustment - myPrevDecision.portfolioBeforeEur);
@@ -213,8 +229,34 @@ export function DailyTurnView({
         return { label: 'Trap', variant: 'danger' as const };
     };
 
+    const missedDaysBehind = Math.max(0, seasonTurn - currentTurn);
+    const nextIsToday = currentTurn + 1 === seasonTurn;
+
     return (
         <div className="space-y-4">
+            {/* Catch-Up Mode Banner (strict fog-of-war on future days) */}
+            {isCatchingUp && (
+                <div className="rounded-card border border-warning-600/30 bg-warning-50/85 px-4 py-3 flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-2.5 text-xs sm:text-sm min-w-0">
+                        <FastForward className="w-4 h-4 text-warning-600 shrink-0 mt-0.5" />
+                        <div className="space-y-0.5">
+                            <p className="font-bold text-ink">
+                                Catching up · Day {currentTurn} of {seasonTurn}
+                            </p>
+                            <p className="text-xs text-ink-secondary leading-relaxed">
+                                {missedDaysBehind === 1
+                                    ? `1 missed day before today (Day ${seasonTurn}).`
+                                    : `${missedDaysBehind} missed days before today (Day ${seasonTurn}).`}{' '}
+                                Prices, charts, and paydays stay locked to Day {currentTurn} so nothing is spoiled.
+                            </p>
+                        </div>
+                    </div>
+                    <Badge variant="warning" className="shrink-0 font-mono">
+                        {missedDaysBehind}d behind
+                    </Badge>
+                </div>
+            )}
+
             {/* Monthly Payday Banner (every 3 turns = ~1 simulated month) */}
             {paydayToday && (
                 <div className="rounded-card border border-success-500/30 bg-success-50/80 px-4 py-3 flex items-center justify-between gap-3">
@@ -388,7 +430,7 @@ export function DailyTurnView({
                     {!myTodayDecision ? (
                         <div className="space-y-3 pt-1">
                             <div className="text-xs font-bold uppercase tracking-wider text-ink-secondary">
-                                Pick today’s move
+                                {isCatchingUp ? `Pick Day ${currentTurn}’s move` : 'Pick today’s move'}
                             </div>
 
                             <div className="space-y-2.5" role="radiogroup" aria-label="Today's investing choices">
@@ -566,7 +608,12 @@ export function DailyTurnView({
                                     </span>
                                     {myTodayDecision.amountEur > 0 && (
                                         <span className="font-mono text-xs font-bold text-success-700">
-                                            {formatEuro(myTodayDecision.amountEur)} invested
+                                            {formatEuro(myTodayDecision.amountEur)}{' '}
+                                            {myTodayDecision.actionType === 'sell'
+                                                ? 'sold'
+                                                : myTodayDecision.actionType === 'rebalance'
+                                                  ? 'rebalanced'
+                                                  : 'invested'}
                                         </span>
                                     )}
                                 </div>
@@ -580,7 +627,7 @@ export function DailyTurnView({
                                 <div className="rounded-card border border-brand-200 bg-brand-50/50 p-4 space-y-3">
                                     <div className="flex items-center gap-2 text-sm font-bold text-brand-700">
                                         <Users className="w-4 h-4" />
-                                        Today’s picks
+                                        {isCatchingUp ? `Day ${currentTurn} picks` : 'Today’s picks'}
                                     </div>
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                         <div className="rounded-control bg-white border border-border p-3 text-xs">
@@ -607,55 +654,85 @@ export function DailyTurnView({
                                         </div>
                                     </div>
 
-                                    {/* "Next Turn Together" Couch Fast-Forward */}
-                                    <div className="pt-1 border-t border-brand-200/70">
-                                        {!confirmNextTurn ? (
-                                            <Button
-                                                variant="secondary"
-                                                size="sm"
-                                                onClick={() => setConfirmNextTurn(true)}
-                                                className="w-full gap-1.5"
-                                            >
-                                                <FastForward className="w-4 h-4 text-brand-600" />
-                                                Next day together (Day {currentTurn + 1})
-                                            </Button>
-                                        ) : (
-                                            <div className="rounded-control bg-white border border-brand-300 p-3 space-y-2">
-                                                <p className="text-xs text-ink">
-                                                    Move both <strong>you &amp; {partnerName}</strong> to{' '}
-                                                    <strong>Day {currentTurn + 1}</strong> now?
-                                                </p>
-                                                <div className="flex gap-2">
-                                                    <Button
-                                                        size="sm"
-                                                        onClick={handleAdvanceTogether}
-                                                        disabled={advancing}
-                                                        className="flex-1"
-                                                    >
-                                                        {advancing ? 'Advancing...' : `Start Day ${currentTurn + 1}`}
-                                                    </Button>
-                                                    <Button
-                                                        size="sm"
-                                                        variant="secondary"
-                                                        onClick={() => setConfirmNextTurn(false)}
-                                                    >
-                                                        Wait till tomorrow
-                                                    </Button>
+                                    {/* "Next Turn Together" Couch Fast-Forward (only when caught up to seasonTurn) */}
+                                    {!isCatchingUp && currentTurn < TOTAL_TURNS && (
+                                        <div className="pt-1 border-t border-brand-200/70">
+                                            {!confirmNextTurn ? (
+                                                <Button
+                                                    variant="secondary"
+                                                    size="sm"
+                                                    onClick={() => setConfirmNextTurn(true)}
+                                                    className="w-full gap-1.5"
+                                                >
+                                                    <FastForward className="w-4 h-4 text-brand-600" />
+                                                    Next day together (Day {currentTurn + 1})
+                                                </Button>
+                                            ) : (
+                                                <div className="rounded-control bg-white border border-brand-300 p-3 space-y-2">
+                                                    <p className="text-xs text-ink">
+                                                        Move both <strong>you &amp; {partnerName}</strong> to{' '}
+                                                        <strong>Day {currentTurn + 1}</strong> now?
+                                                    </p>
+                                                    <div className="flex gap-2">
+                                                        <Button
+                                                            size="sm"
+                                                            onClick={handleAdvanceTogether}
+                                                            disabled={advancing}
+                                                            className="flex-1"
+                                                        >
+                                                            {advancing ? 'Advancing...' : `Start Day ${currentTurn + 1}`}
+                                                        </Button>
+                                                        <Button
+                                                            size="sm"
+                                                            variant="secondary"
+                                                            onClick={() => setConfirmNextTurn(false)}
+                                                        >
+                                                            Wait till tomorrow
+                                                        </Button>
+                                                    </div>
                                                 </div>
-                                            </div>
-                                        )}
-                                    </div>
+                                            )}
+                                        </div>
+                                    )}
+                                    {!isCatchingUp && currentTurn >= TOTAL_TURNS && (
+                                        <div className="pt-2 border-t border-brand-200/70 text-xs font-semibold text-brand-700 text-center">
+                                            Season complete! You and {partnerName} finished all {TOTAL_TURNS} turns of the 10-year market journey.
+                                        </div>
+                                    )}
                                 </div>
                             ) : (
                                 <div className="rounded-card border border-border bg-surface-subtle/70 p-3.5 flex items-center justify-between gap-3 text-xs">
                                     <div className="flex items-center gap-2.5 text-ink-secondary">
                                         <Lock className="w-4 h-4 text-ink-muted shrink-0" />
                                         <span>
-                                            Waiting for <strong>{partnerName}</strong> to pick Day {currentTurn}. Moves reveal once both lock in.
+                                            {!isCatchingUp && partnerLastCompletedTurn < currentTurn - 1 ? (
+                                                <>
+                                                    Waiting for <strong>{partnerName}</strong> to catch up to Day {currentTurn}{' '}
+                                                    (currently on Day {partnerLastCompletedTurn + 1}). Moves reveal once both lock in.
+                                                </>
+                                            ) : (
+                                                <>
+                                                    Waiting for <strong>{partnerName}</strong> to pick Day {currentTurn}. Moves reveal once both lock in.
+                                                </>
+                                            )}
                                         </span>
                                     </div>
                                     <Clock className="w-4 h-4 text-ink-muted shrink-0" />
                                 </div>
+                            )}
+
+                            {/* Personal Catch-Up Continuation (advance only yourself to the next already-unlocked day) */}
+                            {isCatchingUp && (
+                                <Button
+                                    onClick={onContinueCatchUp}
+                                    className="w-full gap-2 py-3 text-sm"
+                                >
+                                    <FastForward className="w-4 h-4" />
+                                    {nextIsToday
+                                        ? `Continue to Today (Day ${currentTurn + 1})`
+                                        : `Continue Catch-Up · Day ${currentTurn + 1} of ${seasonTurn}`}
+                                    <ArrowRight className="w-4 h-4" />
+                                </Button>
                             )}
                         </div>
                     )}
